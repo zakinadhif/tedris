@@ -53,6 +53,9 @@ void GPIO_Config(void) {
     gpio_set_af(GPIOA, 5U, 5U);
     gpio_set_af(GPIOA, 7U, 5U);
 
+    /* Buzzer PWM output: PA8 (TIM1_CH1) -> AF1 */
+    gpio_set_af(BUZZER_PORT, BUZZER_PIN, 1U);
+
     /* TFT control outputs: PB0 (DC), PB1 (RESET), PB10 (CS) */
     gpio_set_output(TFT_DC_PORT, TFT_DC_PIN);
     gpio_set_output(TFT_RST_PORT, TFT_RST_PIN);

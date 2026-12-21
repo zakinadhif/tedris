@@ -19,15 +19,47 @@
 #include "tim.h"
 #include "input.h"
 #include "exti.h"
+#include "buzzer.h"
 #include "game.h"
 #include "ui.h"
 
 static TetrisGame_t g_game;
 
+static void dispatch_game_sfx(TetrisGame_t *game) {
+    uint16_t evt = game->events;
+    if (evt == 0U) {
+        return;
+    }
+    game->events = 0U;
+
+    if (evt & GAME_EVT_GAMEOVER) {
+        Buzzer_Play(SFX_GAMEOVER);
+    } else if (evt & GAME_EVT_LEVEL_UP) {
+        Buzzer_Play(SFX_LEVEL_UP);
+    } else if (evt & GAME_EVT_TETRIS) {
+        Buzzer_Play(SFX_TETRIS);
+    } else if (evt & GAME_EVT_LINE_CLEAR) {
+        Buzzer_Play(SFX_LINE_CLEAR);
+    } else if (evt & GAME_EVT_START) {
+        Buzzer_Play(SFX_START);
+    } else if (evt & GAME_EVT_HARD_DROP) {
+        Buzzer_Play(SFX_HARD_DROP);
+    } else if (evt & GAME_EVT_HOLD) {
+        Buzzer_Play(SFX_HOLD);
+    } else if (evt & GAME_EVT_ROTATE) {
+        Buzzer_Play(SFX_ROTATE);
+    } else if (evt & GAME_EVT_LOCK) {
+        Buzzer_Play(SFX_LOCK);
+    } else if (evt & GAME_EVT_MOVE) {
+        Buzzer_Play(SFX_MOVE);
+    }
+}
+
 int main(void) {
     /* Bare-metal register peripheral initialization */
     RCC_Init();
     GPIO_Config();
+    Buzzer_Init();
     SPI1_Config();
     Timer_Config();
     Input_Init();
@@ -76,6 +108,9 @@ int main(void) {
                 TIM3_SetGravityEnabled(false);
             }
         }
+
+        /* Play highest-priority sound effect emitted this iteration */
+        dispatch_game_sfx(&g_game);
 
         /* 3. Render state transitions (full/overlay) or dirty-cell gameplay updates */
         if (g_game.state != prev_state) {

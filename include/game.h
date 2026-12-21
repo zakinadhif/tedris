@@ -17,6 +17,18 @@ typedef enum {
     STATE_GAMEOVER
 } GameState_t;
 
+/* Sound / UI event flags emitted by game logic */
+#define GAME_EVT_MOVE       (1U << 0)
+#define GAME_EVT_ROTATE     (1U << 1)
+#define GAME_EVT_HOLD       (1U << 2)
+#define GAME_EVT_HARD_DROP  (1U << 3)
+#define GAME_EVT_LOCK       (1U << 4)
+#define GAME_EVT_START      (1U << 5)
+#define GAME_EVT_LINE_CLEAR (1U << 6)
+#define GAME_EVT_TETRIS     (1U << 7)
+#define GAME_EVT_LEVEL_UP   (1U << 8)
+#define GAME_EVT_GAMEOVER   (1U << 9)
+
 typedef struct {
     GameState_t   state;
     uint8_t       board[BOARD_HEIGHT][BOARD_WIDTH]; /* 0 = empty, 1..7 = type + 1 */
@@ -35,6 +47,7 @@ typedef struct {
     uint32_t      drop_interval_ms;
 
     bool          dirty;
+    uint16_t      events;
 } TetrisGame_t;
 
 void   Tetris_Init(TetrisGame_t *game, uint32_t seed);

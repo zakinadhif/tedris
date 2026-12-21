@@ -14,6 +14,7 @@
 #include "stm32f4xx.h"
 #include "tim.h"
 #include "input.h"
+#include "buzzer.h"
 
 static volatile uint32_t g_ms_ticks = 0U;
 
@@ -107,6 +108,7 @@ void TIM4_IRQHandler(void) {
         TIM4->SR &= ~TIM_SR_UIF;
         g_ms_ticks++;
         Input_DebounceTick1ms();
+        Buzzer_Tick1ms();
     }
 }
 

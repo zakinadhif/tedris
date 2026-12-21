@@ -62,6 +62,7 @@ static void spawn_piece(TetrisGame_t *game, uint8_t type) {
     if (Board_CheckCollision(game->board, game->current.type, game->current.rot,
                              game->current.x, game->current.y)) {
         game->state = STATE_GAMEOVER;
+        game->events |= GAME_EVT_GAMEOVER;
     }
     game->dirty = true;
 }
@@ -70,11 +71,17 @@ static void lock_and_advance(TetrisGame_t *game) {
     static const uint32_t line_scores[5] = {0U, 100U, 300U, 500U, 800U};
 
     Board_LockPiece(game->board, &game->current);
+    game->events |= GAME_EVT_LOCK;
 
     uint32_t cleared = Board_ClearFullLines(game->board);
     if (cleared > 0U) {
         if (cleared > 4U) {
             cleared = 4U;
+        }
+        if (cleared == 4U) {
+            game->events |= GAME_EVT_TETRIS;
+        } else {
+            game->events |= GAME_EVT_LINE_CLEAR;
         }
         game->score += line_scores[cleared] * game->level;
         game->lines += cleared;
@@ -82,6 +89,7 @@ static void lock_and_advance(TetrisGame_t *game) {
         if (new_level != game->level) {
             game->level = new_level;
             game->drop_interval_ms = calc_drop_interval(game->level);
+            game->events |= GAME_EVT_LEVEL_UP;
         }
     }
 
@@ -115,6 +123,7 @@ static void rotate_piece_cw(TetrisGame_t *game) {
             game->current.rot = next_rot;
             game->current.x   = test_x;
             game->dirty = true;
+            game->events |= GAME_EVT_ROTATE;
             return;
         }
     }
@@ -124,6 +133,7 @@ static void hard_drop(TetrisGame_t *game) {
     while (move_piece(game, 0, 1)) {
         /* Drop until collision */
     }
+    game->events |= GAME_EVT_HARD_DROP;
     lock_and_advance(game);
 }
 
@@ -132,6 +142,7 @@ static void hold_current_piece(TetrisGame_t *game) {
         return;
     }
     game->hold_used = true;
+    game->events |= GAME_EVT_HOLD;
 
     if (game->hold_piece < 0) {
         game->hold_piece = (int8_t)game->current.type;
@@ -173,6 +184,7 @@ void Tetris_Reset(TetrisGame_t *game) {
     uint8_t first = next_from_bag(game);
     game->next_piece = next_from_bag(game);
     game->state = STATE_PLAYING;
+    game->events |= GAME_EVT_START;
     spawn_piece(game, first);
 }
 
@@ -190,8 +202,16 @@ void Tetris_HandleInput(TetrisGame_t *game, GameInput_t input) {
 
         case STATE_PLAYING:
             switch (input) {
-                case INPUT_LEFT:   move_piece(game, -1, 0);    break;
-                case INPUT_RIGHT:  move_piece(game, 1, 0);     break;
+                case INPUT_LEFT:
+                    if (move_piece(game, -1, 0)) {
+                        game->events |= GAME_EVT_MOVE;
+                    }
+                    break;
+                case INPUT_RIGHT:
+                    if (move_piece(game, 1, 0)) {
+                        game->events |= GAME_EVT_MOVE;
+                    }
+                    break;
                 case INPUT_DOWN:   Tetris_GravityTick(game);   break;
                 case INPUT_UP:     hard_drop(game);            break;
                 case INPUT_A:      rotate_piece_cw(game);      break;

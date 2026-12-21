@@ -15,6 +15,7 @@
  *   PA2  -> Button A    (EXTI2, active-low pull-up)
  *   PA4  -> Button B    (EXTI4, active-low pull-up; SPI1 NSS unused via SSM/SSI)
  *   PA0  -> On-board KEY / SELECT (EXTI0, active-low pull-up)
+ *   PA8  -> Buzzer PWM  (TIM1_CH1, AF1)
  *
  * Reserved/untouched pins: PA11-PA12 (USB), PA13-PA14 (SWD), PB3-PB4 (JTAG).
  */
@@ -56,6 +57,10 @@
 #define BTN_B_PIN       4U
 #define BTN_SELECT_PORT GPIOA   /* BlackPill on-board KEY button (active-low) */
 #define BTN_SELECT_PIN  0U
+
+/* Buzzer PWM output (TIM1_CH1, AF1) */
+#define BUZZER_PORT     GPIOA
+#define BUZZER_PIN      8U
 
 void GPIO_Config(void);
 
