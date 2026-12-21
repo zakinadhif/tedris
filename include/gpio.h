@@ -12,7 +12,7 @@
  *   PB6  -> D-Pad DOWN  (EXTI6, active-low pull-up)
  *   PB5  -> D-Pad LEFT  (EXTI5, active-low pull-up)
  *   PB8  -> D-Pad RIGHT (EXTI8, active-low pull-up)
- *   PB2  -> Button A    (EXTI2, active-low pull-up; BOOT1 - verify on board)
+ *   PA2  -> Button A    (EXTI2, active-low pull-up)
  *   PA4  -> Button B    (EXTI4, active-low pull-up; SPI1 NSS unused via SSM/SSI)
  *   PA0  -> On-board KEY / SELECT (EXTI0, active-low pull-up)
  *
@@ -50,7 +50,7 @@
 #define BTN_LEFT_PIN    5U
 #define BTN_RIGHT_PORT  GPIOB
 #define BTN_RIGHT_PIN   8U
-#define BTN_A_PORT      GPIOB
+#define BTN_A_PORT      GPIOA
 #define BTN_A_PIN       2U
 #define BTN_B_PORT      GPIOA
 #define BTN_B_PIN       4U

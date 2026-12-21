@@ -4,7 +4,7 @@
  *
  * Configures EXTI0, EXTI2, EXTI4..EXTI8 for falling-edge detection on the 7 active-low buttons:
  *   EXTI0 -> PA0 (On-board KEY / SELECT)
- *   EXTI2 -> PB2 (Button A)
+ *   EXTI2 -> PA2 (Button A)
  *   EXTI4 -> PA4 (Button B)
  *   EXTI5 -> PB5 (D-Pad LEFT)
  *   EXTI6 -> PB6 (D-Pad DOWN)
@@ -34,9 +34,9 @@ void EXTI_Config(void) {
     RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
     (void)RCC->APB2ENR;
 
-    /* EXTICR[0]: EXTI0 -> PA (0x0), EXTI2 -> PB (0x1) */
+    /* EXTICR[0]: EXTI0/2 -> PA (0x0) */
     SYSCFG->EXTICR[0] &= ~(SYSCFG_EXTICR1_EXTI0 | SYSCFG_EXTICR1_EXTI2);
-    SYSCFG->EXTICR[0] |=  (SYSCFG_EXTICR1_EXTI0_PA | SYSCFG_EXTICR1_EXTI2_PB);
+    SYSCFG->EXTICR[0] |=  (SYSCFG_EXTICR1_EXTI0_PA | SYSCFG_EXTICR1_EXTI2_PA);
 
     /* EXTICR[1]: EXTI4 -> PA (0x0), EXTI5/6/7 -> PB (0x1) */
     SYSCFG->EXTICR[1] &= ~(SYSCFG_EXTICR2_EXTI4

@@ -22,7 +22,7 @@ typedef enum {
 
 typedef enum {
     BTN_IDX_SELECT = 0, /* PA0 - EXTI0 (on-board KEY) */
-    BTN_IDX_A,          /* PB2 - EXTI2 */
+    BTN_IDX_A,          /* PA2 - EXTI2 */
     BTN_IDX_B,          /* PA4 - EXTI4 */
     BTN_IDX_LEFT,       /* PB5 - EXTI5 */
     BTN_IDX_DOWN,       /* PB6 - EXTI6 */

@@ -68,9 +68,7 @@ void GPIO_Config(void) {
     gpio_set_input_pullup(BTN_DOWN_PORT, BTN_DOWN_PIN);     /* PB6 - EXTI6 */
     gpio_set_input_pullup(BTN_LEFT_PORT, BTN_LEFT_PIN);     /* PB5 - EXTI5 */
     gpio_set_input_pullup(BTN_RIGHT_PORT, BTN_RIGHT_PIN);   /* PB8 - EXTI8 */
-    /* Note: PB2 is shared with BOOT1 on STM32F411; verify external pull-down
-     * behavior on your specific BlackPill PCB before relying on internal pull-up. */
-    gpio_set_input_pullup(BTN_A_PORT, BTN_A_PIN);           /* PB2 - EXTI2 */
+    gpio_set_input_pullup(BTN_A_PORT, BTN_A_PIN);           /* PA2 - EXTI2 */
     /* Note: PA4 is SPI1_NSS in hardware, safe here because SPI1 uses SSM=1, SSI=1. */
     gpio_set_input_pullup(BTN_B_PORT, BTN_B_PIN);           /* PA4 - EXTI4 */
     gpio_set_input_pullup(BTN_SELECT_PORT, BTN_SELECT_PIN); /* PA0 - EXTI0 (BlackPill on-board KEY button, active-low) */
