@@ -2,7 +2,7 @@
  * File: include/tft.h
  * Project: Tetris Handheld STM32F411CEU6 (BlackPill) - Bare-Metal Register
  *
- * Bare-metal SPI1 driver for ST7735 1.8" TFT (160x128 landscape, RGB565).
+ * Bare-metal SPI1 driver for ST7735 1.8" TFT (128x160 portrait, RGB565).
  * SPI1 clock: APB2 (100 MHz) / 8 (BR = 010b) = 12.5 MHz, Mode 0 (CPOL=0, CPHA=0).
  */
 
@@ -11,22 +11,22 @@
 
 #include <stdint.h>
 
-#define TFT_WIDTH  160U
-#define TFT_HEIGHT 128U
+#define TFT_WIDTH  128U
+#define TFT_HEIGHT 160U
 
 /*
  * Panel-specific ST7735 tuning macros.
  * Depending on module tab color (Red/Green/Black), you may adjust:
- *   - ST7735_XSTART / ST7735_YSTART (typically 0,0 for red-tab or 1,2 / 2,1 for green-tab)
- *   - ST7735_MADCTL_LANDSCAPE:
- *       0xA0U = Landscape RGB (MY=1, MX=0, MV=1, RGB=0)
- *       0xA8U = Landscape BGR (if red and blue are swapped)
- *       0x60U = Landscape rotated 180 deg RGB
- *       0x68U = Landscape rotated 180 deg BGR
+ *   - ST7735_XSTART / ST7735_YSTART (typically 0,0 for red-tab or 2,1 / 1,2 for green-tab)
+ *   - ST7735_MADCTL_PORTRAIT:
+ *       0xC0U = Portrait RGB (MY=1, MX=1, MV=0, RGB=0)
+ *       0xC8U = Portrait BGR (if red and blue are swapped)
+ *       0x00U = Portrait rotated 180 deg RGB
+ *       0x08U = Portrait rotated 180 deg BGR
  */
-#define ST7735_XSTART            0U
-#define ST7735_YSTART            0U
-#define ST7735_MADCTL_LANDSCAPE  0xA0U
+#define ST7735_XSTART           0U
+#define ST7735_YSTART           0U
+#define ST7735_MADCTL_PORTRAIT  0xC0U
 
 /* Common RGB565 colors */
 #define RGB565(r, g, b) ((uint16_t)((((r) & 0xF8U) << 8U) | (((g) & 0xFCU) << 3U) | ((b) >> 3U)))

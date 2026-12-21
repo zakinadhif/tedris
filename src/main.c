@@ -5,7 +5,7 @@
  * Integrates:
  *   - 100 MHz PLL clock (25 MHz HSE -> PLLM=25, PLLN=200, PLLP=2)
  *   - GPIOA/GPIOB configuration (SPI1 + TFT control + 7 active-low buttons)
- *   - SPI1 @ 12.5 MHz for ST7735 160x128 TFT with dirty-cell rendering
+ *   - SPI1 @ 12.5 MHz for ST7735 128x160 TFT with dirty-cell rendering
  *   - TIM4 1 ms tick & 20 ms button debouncing
  *   - TIM3 level-dependent gravity timer
  *   - EXTI0, EXTI2, EXTI4..EXTI8 falling-edge button interrupts (PA0 = on-board KEY)

@@ -2,10 +2,9 @@
  * File: include/ui.h
  * Project: Tetris Handheld STM32F411CEU6 (BlackPill) - Bare-Metal Register
  *
- * Layout on 160x128 landscape ST7735:
- *   Left panel  (x: 0..49)           : HOLD preview, LEVEL, LINES
- *   Playfield   (x: 50..109, y: 4..123): 10x20 cells, 6x6 px each (dirty-cell updates)
- *   Right panel (x: 110..159)        : NEXT preview, SCORE
+ * Layout on 128x160 portrait ST7735 (Game Boy style):
+ *   Left Playfield  (x: 4..73, y: 10..149): 10x20 cells, 7x7 px each (70x140 px, dirty-cell)
+ *   Right HUD Panel (x: 76..127)          : NEXT, HOLD, SCORE, LEVEL, LINES
  */
 
 #ifndef UI_H

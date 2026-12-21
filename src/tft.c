@@ -181,7 +181,7 @@ void ST7735_Init(void) {
     static const uint8_t pwctr4[]  = { 0x8AU, 0x2AU };
     static const uint8_t pwctr5[]  = { 0x8AU, 0xEEU };
     static const uint8_t vmctr1[]  = { 0x0EU };
-    static const uint8_t madctl[]  = { ST7735_MADCTL_LANDSCAPE };
+    static const uint8_t madctl[]  = { ST7735_MADCTL_PORTRAIT };
     static const uint8_t colmod[]  = { 0x05U }; /* 16-bit RGB565 */
     static const uint8_t gmctrp1[] = {
         0x02U, 0x1CU, 0x07U, 0x12U, 0x37U, 0x32U, 0x29U, 0x2DU,
