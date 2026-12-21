@@ -118,10 +118,10 @@ void UI_RenderMenu(void) {
     ST7735_DrawStringCentered(TFT_WIDTH / 2U, 46U, "CONTROLS", COLOR_YELLOW, COLOR_BG);
     ST7735_DrawString(16U, 58U, "L/R : MOVE  A : ROT", COLOR_TEXT, COLOR_BG);
     ST7735_DrawString(16U, 69U, "DN  : SOFT  B : HOLD", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(16U, 80U, "UP  : HARD  SEL: RST", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(16U, 91U, "STA : START / PAUSE", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(16U, 80U, "UP  : HARD", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(16U, 91U, "KEY : START / RESET", COLOR_TEXT, COLOR_BG);
 
-    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 108U, "PRESS START", COLOR_GREEN, COLOR_BG);
+    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 108U, "PRESS KEY TO START", COLOR_GREEN, COLOR_BG);
 }
 
 void UI_RenderPlayingFull(const TetrisGame_t *game) {
@@ -217,20 +217,6 @@ void UI_RenderPlayingDirty(const TetrisGame_t *game) {
     }
 }
 
-void UI_RenderPauseOverlay(void) {
-    uint16_t bx = (uint16_t)(PF_X + 2U);
-    uint16_t by = 48U;
-    uint16_t bw = (uint16_t)(PF_W - 4U);
-    uint16_t bh = 32U;
-
-    ST7735_FillRect(bx, by, bw, bh, COLOR_PANEL);
-    ST7735_DrawRect(bx, by, bw, bh, COLOR_YELLOW);
-    ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 5U),
-                              "PAUSE", COLOR_YELLOW, COLOR_PANEL);
-    ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 18U),
-                              "STA:RUN", COLOR_TEXT, COLOR_PANEL);
-}
-
 void UI_RenderGameOver(const TetrisGame_t *game) {
     uint16_t bx = (uint16_t)(PF_X + 1U);
     uint16_t by = 34U;
@@ -247,7 +233,7 @@ void UI_RenderGameOver(const TetrisGame_t *game) {
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 19U),
                               buf, COLOR_GREEN, COLOR_RED_BG);
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 33U),
-                              "SEL:RST", COLOR_TEXT, COLOR_RED_BG);
+                              "KEY:RST", COLOR_TEXT, COLOR_RED_BG);
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 45U),
-                              "STA:MENU", COLOR_TEXT, COLOR_RED_BG);
+                              "B  :MENU", COLOR_TEXT, COLOR_RED_BG);
 }

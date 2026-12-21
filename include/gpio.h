@@ -14,11 +14,9 @@
  *   PB8  -> D-Pad RIGHT (EXTI8, active-low pull-up)
  *   PB2  -> Button A    (EXTI2, active-low pull-up; BOOT1 - verify on board)
  *   PA4  -> Button B    (EXTI4, active-low pull-up; SPI1 NSS unused via SSM/SSI)
- *   PB9  -> START       (EXTI9, active-low pull-up)
- *   PA3  -> SELECT      (EXTI3, active-low pull-up)
+ *   PA0  -> On-board KEY / SELECT (EXTI0, active-low pull-up)
  *
- * Reserved/untouched pins: PA0 (board KEY), PA11-PA12 (USB), PA13-PA14 (SWD),
- *                          PB3-PB4 (JTAG).
+ * Reserved/untouched pins: PA11-PA12 (USB), PA13-PA14 (SWD), PB3-PB4 (JTAG).
  */
 
 #ifndef GPIO_H
@@ -56,10 +54,8 @@
 #define BTN_A_PIN       2U
 #define BTN_B_PORT      GPIOA
 #define BTN_B_PIN       4U
-#define BTN_START_PORT  GPIOB
-#define BTN_START_PIN   9U
-#define BTN_SELECT_PORT GPIOA
-#define BTN_SELECT_PIN  3U
+#define BTN_SELECT_PORT GPIOA   /* BlackPill on-board KEY button (active-low) */
+#define BTN_SELECT_PIN  0U
 
 void GPIO_Config(void);
 

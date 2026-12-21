@@ -73,6 +73,5 @@ void GPIO_Config(void) {
     gpio_set_input_pullup(BTN_A_PORT, BTN_A_PIN);           /* PB2 - EXTI2 */
     /* Note: PA4 is SPI1_NSS in hardware, safe here because SPI1 uses SSM=1, SSI=1. */
     gpio_set_input_pullup(BTN_B_PORT, BTN_B_PIN);           /* PA4 - EXTI4 */
-    gpio_set_input_pullup(BTN_START_PORT, BTN_START_PIN);   /* PB9 - EXTI9 */
-    gpio_set_input_pullup(BTN_SELECT_PORT, BTN_SELECT_PIN); /* PA3 - EXTI3 */
+    gpio_set_input_pullup(BTN_SELECT_PORT, BTN_SELECT_PIN); /* PA0 - EXTI0 (BlackPill on-board KEY button, active-low) */
 }
