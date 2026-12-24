@@ -24,7 +24,7 @@ typedef enum {
 typedef enum {
     BTN_IDX_UP = 0,     /* PB0 - EXTI0 */
     BTN_IDX_LEFT,       /* PB1 - EXTI1 */
-    BTN_IDX_START,      /* PB2 - EXTI2 */
+    BTN_IDX_START,      /* PA0 - on-board KEY (TIM4 polled) */
     BTN_IDX_RIGHT,      /* PA4 - EXTI4 */
     BTN_IDX_B,          /* PB5 - EXTI5 */
     BTN_IDX_DOWN,       /* PA6 - EXTI6 */

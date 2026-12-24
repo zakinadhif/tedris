@@ -31,15 +31,17 @@ typedef struct {
     uint8_t         high_ms;
 } ButtonRuntime_t;
 
+#define BTN_NO_EXTI 0xFFU
+
 static const ButtonConfig_t s_btn_cfg[BTN_COUNT] = {
-    [BTN_IDX_UP]     = { BTN_UP_PORT,     (uint16_t)(1U << BTN_UP_PIN),     0U, INPUT_UP     },
-    [BTN_IDX_LEFT]   = { BTN_LEFT_PORT,   (uint16_t)(1U << BTN_LEFT_PIN),   1U, INPUT_LEFT   },
-    [BTN_IDX_START]  = { BTN_START_PORT,  (uint16_t)(1U << BTN_START_PIN),  2U, INPUT_START  },
-    [BTN_IDX_RIGHT]  = { BTN_RIGHT_PORT,  (uint16_t)(1U << BTN_RIGHT_PIN),  4U, INPUT_RIGHT  },
-    [BTN_IDX_B]      = { BTN_B_PORT,      (uint16_t)(1U << BTN_B_PIN),      5U, INPUT_B      },
-    [BTN_IDX_DOWN]   = { BTN_DOWN_PORT,   (uint16_t)(1U << BTN_DOWN_PIN),   6U, INPUT_DOWN   },
-    [BTN_IDX_SELECT] = { BTN_SELECT_PORT, (uint16_t)(1U << BTN_SELECT_PIN), 7U, INPUT_SELECT },
-    [BTN_IDX_A]      = { BTN_A_PORT,      (uint16_t)(1U << BTN_A_PIN),      9U, INPUT_A      },
+    [BTN_IDX_UP]     = { BTN_UP_PORT,     (uint16_t)(1U << BTN_UP_PIN),     0U,          INPUT_UP     },
+    [BTN_IDX_LEFT]   = { BTN_LEFT_PORT,   (uint16_t)(1U << BTN_LEFT_PIN),   1U,          INPUT_LEFT   },
+    [BTN_IDX_START]  = { BTN_START_PORT,  (uint16_t)(1U << BTN_START_PIN),  BTN_NO_EXTI, INPUT_START  },
+    [BTN_IDX_RIGHT]  = { BTN_RIGHT_PORT,  (uint16_t)(1U << BTN_RIGHT_PIN),  4U,          INPUT_RIGHT  },
+    [BTN_IDX_B]      = { BTN_B_PORT,      (uint16_t)(1U << BTN_B_PIN),      5U,          INPUT_B      },
+    [BTN_IDX_DOWN]   = { BTN_DOWN_PORT,   (uint16_t)(1U << BTN_DOWN_PIN),   6U,          INPUT_DOWN   },
+    [BTN_IDX_SELECT] = { BTN_SELECT_PORT, (uint16_t)(1U << BTN_SELECT_PIN), 7U,          INPUT_SELECT },
+    [BTN_IDX_A]      = { BTN_A_PORT,      (uint16_t)(1U << BTN_A_PIN),      9U,          INPUT_A      },
 };
 
 static volatile ButtonRuntime_t s_btn_rt[BTN_COUNT];
@@ -126,12 +128,17 @@ void Input_OnExtiTrigger(uint8_t btn_idx) {
 void Input_DebounceTick1ms(void) {
     for (uint8_t i = 0U; i < BTN_COUNT; i++) {
         DebounceState_t st = s_btn_rt[i].state;
-        if (st == BTN_RELEASED) {
-            continue;
-        }
-
         const ButtonConfig_t *cfg = &s_btn_cfg[i];
         bool is_pressed = ((cfg->port->IDR & cfg->pin_mask) == 0U); /* Active-low */
+
+        if (st == BTN_RELEASED) {
+            if (cfg->exti_line == BTN_NO_EXTI && is_pressed) {
+                s_btn_rt[i].state = BTN_DEBOUNCING;
+                s_btn_rt[i].low_ms = 1U;
+                s_btn_rt[i].high_ms = 0U;
+            }
+            continue;
+        }
 
         if (st == BTN_DEBOUNCING) {
             if (is_pressed) {
@@ -148,9 +155,11 @@ void Input_DebounceTick1ms(void) {
                 if (s_btn_rt[i].high_ms >= DEBOUNCE_STABLE_MS) {
                     s_btn_rt[i].state = BTN_RELEASED;
                     s_btn_rt[i].high_ms = 0U;
-                    uint32_t bit = (1UL << cfg->exti_line);
-                    EXTI->PR = bit;
-                    EXTI->IMR |= bit;
+                    if (cfg->exti_line != BTN_NO_EXTI) {
+                        uint32_t bit = (1UL << cfg->exti_line);
+                        EXTI->PR = bit;
+                        EXTI->IMR |= bit;
+                    }
                 }
             }
         } else if (st == BTN_PRESSED) {
@@ -160,9 +169,11 @@ void Input_DebounceTick1ms(void) {
                     s_btn_rt[i].state = BTN_RELEASED;
                     s_btn_rt[i].low_ms = 0U;
                     s_btn_rt[i].high_ms = 0U;
-                    uint32_t bit = (1UL << cfg->exti_line);
-                    EXTI->PR = bit;
-                    EXTI->IMR |= bit;
+                    if (cfg->exti_line != BTN_NO_EXTI) {
+                        uint32_t bit = (1UL << cfg->exti_line);
+                        EXTI->PR = bit;
+                        EXTI->IMR |= bit;
+                    }
                 }
             } else {
                 s_btn_rt[i].high_ms = 0U;

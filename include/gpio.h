@@ -11,7 +11,7 @@
  *   PA8  -> Buzzer PWM (TIM1_CH1, AF1 - flying wire)
  *   PB0  -> D-Pad UP    (EXTI0, active-low pull-up)
  *   PB1  -> D-Pad LEFT  (EXTI1, active-low pull-up)
- *   PB2  -> START       (EXTI2, active-low pull-up; BOOT1 - testing on PCB)
+ *   PA0  -> On-board KEY / START (TIM4 1 ms debounced polling; PB0 uses EXTI0)
  *   PA4  -> D-Pad RIGHT (EXTI4, active-low pull-up; SPI1 NSS unused via SSM/SSI)
  *   PB5  -> Button B    (EXTI5, active-low pull-up)
  *   PA6  -> D-Pad DOWN  (EXTI6, active-low pull-up; SPI1 MISO unused, kept as GPIO input)
@@ -48,8 +48,8 @@
 #define BTN_UP_PIN      0U
 #define BTN_LEFT_PORT   GPIOB
 #define BTN_LEFT_PIN    1U
-#define BTN_START_PORT  GPIOB
-#define BTN_START_PIN   2U
+#define BTN_START_PORT  GPIOA   /* BlackPill on-board KEY button (active-low) */
+#define BTN_START_PIN   0U
 #define BTN_RIGHT_PORT  GPIOA
 #define BTN_RIGHT_PIN   4U
 #define BTN_B_PORT      GPIOB

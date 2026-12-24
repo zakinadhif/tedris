@@ -69,7 +69,7 @@ void GPIO_Config(void) {
     /* 8 Button inputs on Printed PCB (active-low with internal pull-up) */
     gpio_set_input_pullup(BTN_UP_PORT, BTN_UP_PIN);         /* PB0 - EXTI0 */
     gpio_set_input_pullup(BTN_LEFT_PORT, BTN_LEFT_PIN);     /* PB1 - EXTI1 */
-    gpio_set_input_pullup(BTN_START_PORT, BTN_START_PIN);   /* PB2 - EXTI2 (BOOT1, testing on PCB) */
+    gpio_set_input_pullup(BTN_START_PORT, BTN_START_PIN);   /* PA0 - BlackPill on-board KEY (TIM4 polled; EXTI0 used by PB0 UP) */
     /* PA4 is SPI1_NSS in hardware, safe here because SPI1 uses SSM=1, SSI=1. */
     gpio_set_input_pullup(BTN_RIGHT_PORT, BTN_RIGHT_PIN);   /* PA4 - EXTI4 */
     gpio_set_input_pullup(BTN_B_PORT, BTN_B_PIN);           /* PB5 - EXTI5 */

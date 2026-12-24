@@ -123,10 +123,10 @@ void UI_RenderMenu(void) {
     ST7735_DrawString(14U, 80U,  "UP  : HARD DROP", COLOR_TEXT, COLOR_BG);
     ST7735_DrawString(14U, 91U,  "A   : ROTATE", COLOR_TEXT, COLOR_BG);
     ST7735_DrawString(14U, 102U, "B   : HOLD", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(14U, 113U, "STA : START/PAU", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(14U, 113U, "KEY : START/PAU", COLOR_TEXT, COLOR_BG);
     ST7735_DrawString(14U, 124U, "SEL : RESET", COLOR_TEXT, COLOR_BG);
 
-    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 142U, "PRESS START", COLOR_GREEN, COLOR_BG);
+    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 142U, "PRESS KEY", COLOR_GREEN, COLOR_BG);
 }
 
 void UI_RenderPlayingFull(const TetrisGame_t *game) {
@@ -232,7 +232,7 @@ void UI_RenderPauseOverlay(void) {
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 6U),
                               "PAUSE", COLOR_YELLOW, COLOR_PANEL);
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 20U),
-                              "STA:RUN", COLOR_TEXT, COLOR_PANEL);
+                              "KEY:RUN", COLOR_TEXT, COLOR_PANEL);
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 33U),
                               "SEL:RST", COLOR_TEXT, COLOR_PANEL);
 }
@@ -255,5 +255,5 @@ void UI_RenderGameOver(const TetrisGame_t *game) {
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 35U),
                               "SEL:RST", COLOR_TEXT, COLOR_RED_BG);
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 48U),
-                              "STA:MENU", COLOR_TEXT, COLOR_RED_BG);
+                              "KEY:MENU", COLOR_TEXT, COLOR_RED_BG);
 }

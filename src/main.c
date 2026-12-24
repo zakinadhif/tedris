@@ -9,7 +9,8 @@
  *   - TIM4 1 ms tick & 20 ms button debouncing
  *   - TIM3 level-dependent gravity timer
  *   - TIM1_CH1 PWM buzzer SFX on PA8 (flying wire)
- *   - EXTI0, EXTI1, EXTI2, EXTI4, EXTI5..7, EXTI9 falling-edge button interrupts
+ *   - EXTI0, EXTI1, EXTI4, EXTI5..7, EXTI9 falling-edge button interrupts
+ *   - On-board KEY (PA0) polled every 1 ms in TIM4 for START/PAUSE
  *   - Main state machine: MENU -> PLAYING <-> PAUSE -> GAMEOVER
  */
 
