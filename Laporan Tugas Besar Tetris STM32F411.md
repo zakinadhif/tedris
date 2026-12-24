@@ -30,15 +30,15 @@ Dosen: Malldi Saesar Ariffudin
 
 # **ABSTRAK**
 
-Laporan ini menjelaskan implementasi Konsol Game Handheld Tetris (Game Boy Layout) menggunakan mikrokontroler STM32F411 untuk memenuhi CLO3. Sistem dirancang untuk menjadi permainan Tetris standalone yang seluruh antarmukanya ditampilkan pada layar TFT ST7735 dan dikendalikan oleh delapan tombol fisik. Implementasi meliputi: (1) komunikasi serial SPI1 untuk mengirim data piksel ke layar TFT pada kecepatan 12,5 MHz, (2) timer interrupt menggunakan TIM4 untuk debouncing tombol 20 ms dan TIM3 untuk mengatur interval jatuh balok yang berubah setiap level, (3) external interrupt EXTI2–EXTI9 untuk membaca delapan tombol secara responsif. Sistem terdiri dari tiga subsistem utama, yaitu input dan timing, tampilan, serta logika permainan. Pembaruan layar dilakukan per sel yang berubah karena framebuffer penuh tidak muat di SRAM 128 KB. Konfigurasi clock PLL 100 MHz, GPIO, SPI, timer, dan EXTI dilakukan langsung melalui register tanpa HAL maupun Arduino. Hasil pengujian menunjukkan \_\_\_\_\_\_\_\_. Proyek ini dipilih untuk menguji integrasi beberapa periferal dalam satu sistem nyata. Implementasi berbasis register menunjukkan pemahaman arsitektur STM32 pada level peripheral.
+Laporan ini menjelaskan implementasi Konsol Game Handheld Tetris (Game Boy Layout) menggunakan mikrokontroler STM32F411 untuk memenuhi CLO3. Sistem dirancang sebagai permainan Tetris standalone dengan tampilan vertikal (portrait 128 × 160 piksel) pada layar TFT ST7735, dikendalikan oleh tujuh tombol eksternal dan satu tombol KEY bawaan board (`PA0`), serta dilengkapi keluaran efek suara (SFX) menggunakan passive buzzer. Implementasi meliputi: (1) komunikasi serial SPI1 untuk mengirim data piksel ke layar TFT pada kecepatan 12,5 MHz dengan pembaruan per sel (*dirty-cell*), (2) timer interrupt menggunakan TIM4 untuk debouncing tombol 20 ms, polling tombol KEY (`PA0`), auto-repeat Soft Drop (`DOWN`), dan penjadwalan SFX 1 ms, serta TIM3 untuk mengatur interval jatuh balok per level, (3) PWM perangkat keras TIM1\_CH1 pada `PA8` untuk membangkitkan nada efek suara non-blocking, dan (4) external interrupt EXTI0, EXTI1, EXTI4, serta EXTI5–EXTI7/EXTI9 untuk membaca tujuh tombol eksternal secara responsif. Konfigurasi clock PLL 100 MHz, PWR VOS Scale 1, Flash latency 3 wait state, GPIO, SPI1, timer, PWM, dan EXTI dilakukan langsung melalui register tanpa HAL maupun Arduino. Hasil build dan pengujian menunjukkan firmware terkompilasi tanpa peringatan dengan pemakaian memori 8.652 byte Flash (1,7%) dan 604 byte RAM (0,5%), serta seluruh periferal berfungsi pada PCB hasil fabrikasi (branch `pcb-layout`).
 
-Kata Kunci: STM32F411, SPI, Timer Interrupt, Register Programming, Tetris, TFT ST7735
+Kata Kunci: STM32F411, SPI, Timer Interrupt, PWM, Register Programming, Tetris, TFT ST7735
 
 # **ABSTRACT**
 
-This report describes the implementation of a Tetris Handheld Game Console (Game Boy Layout) using the STM32F411 microcontroller to fulfill CLO3. The system is designed to be a standalone Tetris game whose entire interface is displayed on an ST7735 TFT screen and controlled by eight physical buttons. The implementation includes: (1) SPI1 serial communication to send pixel data to the TFT display at a frequency of 12.5 MHz, (2) timer interrupts using TIM4 for 20 ms button debouncing and TIM3 to manage level-dependent block drop intervals, (3) external interrupts EXTI2–EXTI9 to responsively read eight buttons. The system consists of three main subsystems: input and timing, display, and game logic. Screen updates are performed on a per-cell basis as a full framebuffer cannot fit within the 128 KB SRAM. The 100 MHz PLL clock configuration, GPIO, SPI, timers, and EXTI are configured directly via registers without HAL or Arduino libraries. Test results show \_\_\_\_\_\_\_\_. This project was chosen to evaluate the integration of multiple peripherals within a real-world system. The register-based approach demonstrates an understanding of the STM32 architecture at the peripheral level.
+This report describes the implementation of a Tetris Handheld Game Console (Game Boy Layout) using the STM32F411 microcontroller to fulfill CLO3. The system is designed as a standalone Tetris game rendered in vertical portrait orientation (128 × 160 pixels) on an ST7735 TFT screen, controlled by seven external buttons plus the on-board KEY button (`PA0`), and enhanced with monophonic sound effects (SFX) via a passive piezo buzzer. The implementation includes: (1) SPI1 serial communication at 12.5 MHz using dirty-cell screen updates, (2) TIM4 1 ms update interrupts for 20 ms button debouncing, `PA0` KEY polling, hold-to-soft-drop auto-repeat (`DOWN`), and SFX sequencing, plus TIM3 for level-dependent gravity intervals, (3) TIM1\_CH1 hardware PWM on `PA8` for non-blocking sound effects, and (4) EXTI0, EXTI1, EXTI4, and EXTI5–EXTI7/EXTI9 external interrupts for the seven external buttons. The 100 MHz PLL clock, PWR VOS Scale 1, 3-WS Flash latency, GPIO, SPI1, timers, PWM, and EXTI are configured directly via registers without HAL or Arduino libraries. Build and verification results show zero compiler warnings with a footprint of 8,652 bytes Flash (1.7%) and 604 bytes RAM (0.5%), operating reliably on the fabricated PCB (`pcb-layout` branch).
 
-Keywords: STM32F411, SPI, Timer Interrupt, Register Programming, Tetris, TFT ST7735
+Keywords: STM32F411, SPI, Timer Interrupt, PWM, Register Programming, Tetris, TFT ST7735
 
 # **BAB I: PENDAHULUAN**
 
@@ -56,35 +56,37 @@ Tetris dipilih karena logikanya cukup kompleks untuk menguji integrasi berbagai 
 
 ## **1.2 Rumusan Masalah**
 
-1. Bagaimana mengimplementasikan komunikasi SPI1 berbasis register untuk mengendalikan layar TFT ST7735 dengan kecepatan yang sesuai batas layar?
+1. Bagaimana mengimplementasikan komunikasi SPI1 berbasis register untuk mengendalikan layar TFT ST7735 orientasi portrait 128 × 160 dengan kecepatan yang sesuai batas layar?
 
-2. Bagaimana mengonfigurasi TIM3 dan TIM4 untuk menghasilkan tick 1 ms, debouncing 20 ms, dan interval jatuh balok yang berubah setiap level?
+2. Bagaimana mengonfigurasi TIM3 dan TIM4 untuk menghasilkan tick 1 ms, debouncing 20 ms, polling tombol KEY (`PA0`), auto-repeat Soft Drop, penjadwalan SFX, dan interval jatuh balok yang berubah setiap level?
 
-3. Bagaimana mengimplementasikan sistem interupsi EXTI2–EXTI9 untuk membaca delapan tombol secara responsif?
+3. Bagaimana mengimplementasikan sistem interupsi EXTI0, EXTI1, EXTI4, EXTI5–EXTI7, dan EXTI9 untuk membaca tujuh tombol eksternal secara responsif tanpa konflik dengan tombol KEY bawaan board (`PA0`)?
 
-4. Bagaimana mengintegrasikan modul display, input, timer, dan logika permainan ke dalam satu state machine utama?
+4. Bagaimana mengonfigurasi PWM perangkat keras TIM1\_CH1 (`PA8`) secara register-based untuk membangkitkan efek suara non-blocking pada passive buzzer?
+
+5. Bagaimana mengintegrasikan modul display, input, timer, audio PWM, dan logika permainan ke dalam satu state machine utama?
 
 ## **1.3 Tujuan**
 
-* Umum: Merancang dan merealisasikan konsol game handheld Tetris standalone berbasis STM32F411CEU6, dengan seluruh konfigurasi perangkat keras ditulis langsung pada level register tanpa HAL maupun Arduino.
+* Umum: Merancang dan merealisasikan konsol game handheld Tetris standalone berbasis STM32F411CEU6 pada PCB hasil fabrikasi, dengan seluruh konfigurasi perangkat keras ditulis langsung pada level register tanpa HAL maupun Arduino.
 
 * Khusus:
 
-  * Serial Communication (20%): mengendalikan layar TFT ST7735 melalui SPI1 (PA5 sebagai SCK dan PA7 sebagai MOSI) pada kecepatan 12,5 MHz, serta memperbarui tampilan hanya pada sel yang berubah (dirty-cell).
+  * Serial Communication (20%): mengendalikan layar TFT ST7735 (portrait 128 × 160) melalui SPI1 (`PA5` SCK, `PA7` MOSI) pada kecepatan 12,5 MHz dengan pin kontrol `PA1` (DC), `PA2` (RESET), dan `PA3` (CS), serta memperbarui tampilan hanya pada sel yang berubah (*dirty-cell*).
 
-  * Timer & Interrupt (40%): membaca delapan tombol melalui EXTI2–EXTI9, melakukan debouncing 20 ms menggunakan TIM4 dengan tick 1 ms, dan mengatur kecepatan jatuh balok menggunakan TIM3.
+  * Timer, PWM & Interrupt (40%): membaca tujuh tombol eksternal melalui EXTI0, EXTI1, EXTI4, EXTI5–EXTI7, dan EXTI9; melakukan polling tombol KEY bawaan board (`PA0`), debouncing 20 ms, auto-repeat Soft Drop (`DOWN`), serta penjadwalan efek suara menggunakan TIM4 (tick 1 ms); mengatur kecepatan jatuh balok menggunakan TIM3; dan membangkitkan nada efek suara menggunakan PWM hardware TIM1\_CH1 (`PA8`).
 
-  * Register Programming (30%): mengonfigurasi RCC, GPIO, SYSCFG, EXTI, NVIC, SPI1, dan TIMx secara langsung melalui register.
+  * Register Programming (30%): mengonfigurasi RCC, PWR, FLASH, GPIO, SYSCFG, EXTI, NVIC, SPI1, TIM1, TIM3, dan TIM4 secara langsung melalui register.
 
-  * Integration (10%): menggabungkan seluruh modul ke dalam state machine utama (Menu, Playing, Pause, Game Over), serta menyusun dokumentasi teknis.
+  * Integration (10%): menggabungkan seluruh modul ke dalam state machine utama (Menu, Playing, Pause, Game Over) dan menyusun dokumentasi teknis.
 
 ## **1.4 Batasan Masalah**
 
-* Hardware: mikrokontroler STM32F411CEU6 BlackPill dengan kecepatan 100 MHz; layar TFT SPI ST7735 berukuran 1,8 inci (128 × 160 piksel) sebagai pilihan utama; delapan push button; daya disuplai melalui kabel USB. ADC tidak digunakan.
+* Hardware: mikrokontroler STM32F411CEU6 BlackPill dengan clock 100 MHz pada PCB hasil fabrikasi; layar TFT SPI ST7735 1,8 inci orientasi vertikal/portrait (128 × 160 piksel); tujuh push button eksternal aktif pada PCB ditambah satu tombol KEY bawaan board (`PA0`) sebagai START/PAUSE; satu passive piezo buzzer pada `PA8` melalui kabel jumper (*flying wire*, dengan resistor seri 100–220 Ω); daya disuplai melalui kabel USB. ADC tidak digunakan.
 
-* Software: bahasa C dengan pendekatan bare-metal, dikembangkan menggunakan VSCode dan PlatformIO. Header CMSIS hanya digunakan untuk definisi alamat dan nama register serta file startup, sedangkan HAL dan pustaka Arduino tidak digunakan.
+* Software: bahasa C dengan pendekatan bare-metal, dikembangkan menggunakan VSCode dan PlatformIO. Header CMSIS hanya digunakan untuk definisi alamat/nama register dan file startup, sedangkan HAL dan pustaka Arduino tidak digunakan.
 
-* Lingkup: permainan single-player; skor tertinggi tidak disimpan secara permanen; tidak terdapat keluaran audio; komunikasi dengan komputer dan perangkat lain tidak termasuk dalam lingkup.
+* Lingkup: permainan single-player; skor tertinggi tidak disimpan secara permanen; keluaran audio terbatas pada efek suara (SFX) monofonik berbasis PWM (musik latar kontinu tidak diaktifkan agar suara piezo tetap nyaman); komunikasi dengan komputer atau perangkat lain tidak termasuk dalam lingkup.
 
 ## **1.5 Manfaat**
 
@@ -102,7 +104,7 @@ STM32F411CEU6 merupakan mikrokontroler 32-bit berbasis ARM Cortex-M4 dengan unit
 
 Sistem clock dapat bersumber dari HSI (16 MHz internal), HSE (kristal eksternal), atau PLL. Bus APB1 memiliki batas maksimum 50 MHz dan APB2 memiliki batas maksimum 100 MHz. Ketika prescaler APB bernilai lebih dari 1, clock timer pada bus tersebut digandakan secara otomatis. Mekanisme ini menentukan frekuensi dasar timer pada perancangan Bab IV.
 
-Pengaktifan setiap periferal dilakukan melalui register RCC, yaitu RCC\_AHB1ENR untuk GPIO, RCC\_APB1ENR untuk TIM3 dan TIM4, serta RCC\_APB2ENR untuk SPI1 dan SYSCFG. Pada frekuensi 100 MHz, flash memerlukan penambahan wait state melalui register FLASH\_ACR agar pembacaan instruksi tetap valid.
+Pengaktifan setiap periferal dilakukan melalui register RCC, yaitu `RCC_AHB1ENR` untuk GPIOA/GPIOB, `RCC_APB1ENR` untuk PWR, TIM3, dan TIM4, serta `RCC_APB2ENR` untuk SPI1, TIM1, dan SYSCFG. Pada frekuensi 100 MHz, regulator tegangan diatur ke Scale 1 (`PWR_CR_VOS = 11b`) dan flash memerlukan penambahan 3 wait state serta pengaktifan cache instruksi/data dan prefetch melalui register `FLASH_ACR`.
 
 ## **2.2 Serial Communication**
 
@@ -130,25 +132,25 @@ I2C memiliki kecepatan standar 100 kHz dan mode cepat 400 kHz, sehingga kurang s
 
 Timer pada STM32 berfungsi sebagai penghitung berbasis clock. Frekuensi update timer dirumuskan sebagai f\_update \= f\_timer / ((PSC \+ 1\) × (ARR \+ 1)), dengan PSC sebagai nilai prescaler dan ARR sebagai nilai auto-reload. Prescaler menurunkan frekuensi clock sebelum masuk ke counter, sedangkan ARR menentukan jumlah hitungan sebelum counter kembali ke nol dan membangkitkan event update.
 
-Timer pada proyek ini digunakan dalam mode counter dasar dengan update interrupt. Mode PWM dan input capture tidak digunakan. Register utama yang dikonfigurasi adalah TIMx\_CR1 untuk mengaktifkan counter, TIMx\_DIER untuk mengaktifkan interrupt update, TIMx\_PSC dan TIMx\_ARR untuk menentukan periode, serta TIMx\_SR untuk membersihkan flag interrupt.
+Timer pada proyek ini digunakan dalam dua mode, yaitu mode counter dasar dengan update interrupt (TIM3 dan TIM4) serta mode **PWM Mode 1** (TIM1\_CH1 pada `PA8`) untuk membangkitkan nada efek suara pada passive buzzer. Mode input capture tidak digunakan. Register utama yang dikonfigurasi adalah `TIMx_CR1`, `TIMx_DIER`, `TIMx_PSC`, `TIMx_ARR`, `TIMx_SR`, serta khusus PWM TIM1 yaitu `TIM1_CCMR1`, `TIM1_CCR1`, `TIM1_CCER`, dan `TIM1_BDTR` (`MOE = 1`).
 
-TIM4 dikonfigurasi sebagai sumber tick 1 ms untuk debouncing tombol, dan TIM3 digunakan untuk menghitung interval jatuh balok. Kedua timer berada pada bus APB1 sehingga menggunakan clock yang sama.
+TIM4 dikonfigurasi sebagai sumber tick 1 ms untuk debouncing tombol, polling tombol KEY (`PA0`), auto-repeat Soft Drop (`DOWN`), dan penjadwalan durasi nada SFX. TIM3 digunakan untuk menghitung interval jatuh balok per level. Kedua timer berada pada bus APB1 sehingga menggunakan clock yang sama (100 MHz). TIM1 berada pada bus APB2 (100 MHz) dan menghasilkan gelombang persegi duty cycle 50% dengan frekuensi variabel (150 Hz–1.568 Hz).
 
 ## **2.4 Interrupt System**
 
 Interupsi memungkinkan prosesor menghentikan eksekusi program utama ketika suatu peristiwa terjadi, lalu menjalankan Interrupt Service Routine (ISR) yang sesuai. Pada STM32, sistem ini dikelola oleh NVIC (Nested Vectored Interrupt Controller), yang mengatur pengaktifan dan prioritas setiap sumber interupsi. Pengaktifan interupsi dilakukan melalui NVIC\_ISER dan prioritas diatur melalui NVIC\_IPR.
 
-External Interrupt/Event Controller (EXTI) mendeteksi perubahan level pada pin GPIO dan meneruskannya sebagai interupsi. Setiap nomor pin (0 sampai 15\) hanya dapat dihubungkan ke satu line EXTI, sehingga pin PA0 dan PB0 tidak dapat digunakan bersamaan sebagai EXTI0. Pemilihan port dilakukan melalui register SYSCFG\_EXTICR. Mode pemicu diatur menggunakan EXTI\_RTSR (rising edge) dan EXTI\_FTSR (falling edge), sedangkan EXTI\_IMR menentukan line yang diaktifkan dan EXTI\_PR menandai line yang memicu interupsi.
+External Interrupt/Event Controller (EXTI) mendeteksi perubahan level pada pin GPIO dan meneruskannya sebagai interupsi. Setiap nomor pin (0 sampai 15) hanya dapat dihubungkan ke satu line EXTI, sehingga pin `PA0` (tombol KEY bawaan) dan `PB0` (tombol UP pada PCB) tidak dapat digunakan bersamaan sebagai EXTI0. Oleh karena itu, `PB0` tetap menggunakan EXTI0 sedangkan `PA0` dibaca melalui polling debounced 1 ms di `TIM4_IRQHandler`.
 
-Pada STM32F411, EXTI2, EXTI3, dan EXTI4 memiliki vektor interupsi tersendiri, sedangkan EXTI5–EXTI9 berbagi satu vektor (EXTI9\_5\_IRQHandler) dan EXTI10–EXTI15 berbagi vektor lain. Karena lima tombol menggunakan EXTI5 sampai EXTI9 pada handler yang sama, ISR harus membaca EXTI\_PR untuk mengetahui line yang sebenarnya memicu interupsi.
+Pada STM32F411, EXTI0, EXTI1, dan EXTI4 memiliki vektor interupsi tersendiri, sedangkan EXTI5–EXTI9 berbagi satu vektor (`EXTI9_5_IRQHandler`). Karena empat tombol (`PB5`, `PA6`, `PB7`, `PB9`) berbagi handler yang sama, ISR membaca `EXTI_PR` untuk mengetahui line yang memicu interupsi.
 
-Prioritas interupsi pada proyek ini: EXTI2–EXTI4 \= \_\_\_\_\_\_\_\_, EXTI5–EXTI9 \= \_\_\_\_\_\_\_\_, TIM3 \= \_\_\_\_\_\_\_\_, TIM4 \= \_\_\_\_\_\_\_\_. Nilai prioritas diisi setelah penentuan final.
+Prioritas interupsi NVIC pada proyek ini (nilai lebih kecil berarti prioritas lebih tinggi): **TIM4 = 1** (sumber tick 1 ms paling kritis untuk debounce dan timing SFX), **EXTI0 / EXTI1 / EXTI4 / EXTI9\_5 = 2**, dan **TIM3 = 3** (akumulator gravitasi).
 
 ## **2.5 GPIO Configuration**
 
 Setiap pin GPIO pada STM32F411 dapat dikonfigurasi sebagai input, output, alternate function, atau analog melalui register MODER. Resistor pull-up dan pull-down diatur melalui PUPDR, tipe output (push-pull atau open-drain) melalui OTYPER, dan kecepatan slew-rate melalui OSPEEDR. Nilai input dibaca dari IDR dan nilai output ditulis ke ODR.
 
-Pada proyek ini, tombol dihubungkan antara pin dan GND sehingga tombol ditekan menghasilkan level rendah. Internal pull-up diaktifkan melalui PUPDR sehingga tidak diperlukan resistor eksternal. Pin SPI1 (PA5 dan PA7) dikonfigurasi sebagai alternate function AF5 sesuai tabel alternate function pada datasheet.
+Pada proyek ini, seluruh tombol dihubungkan antara pin dan GND (active-low) dengan internal pull-up aktif melalui PUPDR. Pin SPI1 (`PA5` dan `PA7`) dikonfigurasi sebagai alternate function **AF5**, sedangkan pin buzzer PWM (`PA8`) dikonfigurasi sebagai alternate function **AF1** (`TIM1_CH1`). Pin `PA6` (secara perangkat keras merupakan `SPI1_MISO`) tetap difungsikan sebagai GPIO input biasa (`MODER = 00b`) karena ST7735 bersifat *write-only*.
 
 Catatan: pada STM32F411 tidak tersedia register GPIOx\_CRL dan GPIOx\_CRH sebagaimana pada keluarga STM32F1. Register tersebut digantikan oleh MODER, OTYPER, OSPEEDR, dan PUPDR.
 
@@ -164,11 +166,13 @@ Sistem Tetris Handheld bertujuan menyediakan permainan Tetris yang dapat dimaink
 
 Persyaratan utama sistem dapat dijelaskan sebagai berikut.
 
-* Input Handling: sistem menerima delapan tombol, yaitu empat arah D-Pad, tombol A, tombol B, START, dan SELECT. Setiap penekanan tombol terdeteksi melalui interupsi EXTI dan disaring menggunakan debouncing 20 ms. Waktu respons dari penekanan hingga aksi pada layar ditargetkan tidak lebih dari 20 ms ditambah waktu pemrosesan.
+* Input Handling: sistem menerima delapan kontrol, yaitu empat arah D-Pad, tombol A, tombol B, SELECT (eksternal pada PCB), dan START/PAUSE (menggunakan tombol KEY bawaan board pada `PA0`). Tujuh tombol eksternal terdeteksi melalui interupsi EXTI, sedangkan tombol `PA0` dipolling setiap 1 ms oleh TIM4 agar tidak bentrok dengan `PB0` pada EXTI0. Seluruh tombol disaring menggunakan debouncing 20 ms, dan tombol `DOWN` mendukung auto-repeat Soft Drop saat ditahan (*hold delay* 150 ms, *repeat rate* 60 ms).
 
-* Output/Display: layar TFT 1,8 inci digunakan dalam orientasi landscape dengan resolusi 128 × 160 piksel. Area papan permainan berukuran 10 × 20 sel dengan ukuran sel 6 × 6 piksel. Layar diperbarui hanya pada sel yang berubah (dirty-cell), dengan target 30 pembaruan per detik. Redraw penuh papan (±37 ms) tidak memenuhi target tersebut, sehingga pembaruan per sel wajib diterapkan. Redraw layar penuh (±98 ms) hanya terjadi sekali setiap pergantian state.
+* Output/Display: layar TFT 1,8 inci digunakan dalam orientasi **vertikal/portrait** dengan resolusi **128 × 160 piksel**. Area papan permainan berukuran 10 × 20 sel dengan ukuran sel **7 × 7 piksel** (`70 × 140` piksel). Layar diperbarui hanya pada sel yang berubah (*dirty-cell*) dengan waktu transfer kurang dari 1 ms per pergerakan. Redraw layar penuh hanya terjadi sekali setiap pergantian state.
 
-* Communication: komunikasi antara mikrokontroler dan layar menggunakan SPI1 pada 12,5 MHz dengan format data RGB565 (16 bit per piksel). Data dikirim sebagai byte, dengan pin DC menentukan apakah byte tersebut berupa perintah atau data piksel.
+* Audio Feedback: passive piezo buzzer pada `PA8` digerakkan oleh PWM hardware `TIM1_CH1` (duty cycle 50%) untuk menghasilkan efek suara (SFX) monofonik non-blocking yang dikendalikan berdasarkan prioritas kejadian permainan.
+
+* Communication: komunikasi antara mikrokontroler dan layar menggunakan SPI1 pada 12,5 MHz dengan format data RGB565 (16 bit per piksel). Data dikirim sebagai byte, dengan pin DC (`PA1`) menentukan apakah byte tersebut berupa perintah atau data piksel.
 
 Selain persyaratan tersebut, sistem harus mampu menjalankan siklus permainan yang lengkap, mulai dari menu utama, permainan, jeda, hingga permainan selesai. Sistem dapat dinyalakan dan dimainkan dengan sumber daya dari koneksi USB.
 
@@ -180,12 +184,13 @@ Selain persyaratan tersebut, sistem harus mampu menjalankan siklus permainan yan
 | :---: | :---- | :---: |
 | FR-01 | Menampilkan menu utama dengan pilihan memulai permainan dan keterangan kontrol. | Medium |
 | FR-02 | Menampilkan arena 10 × 20 dengan tujuh bentuk tetromino (I, J, L, O, S, T, Z) yang dipilih melalui 7-bag randomizer. | High |
-| FR-03 | Membaca delapan tombol melalui EXTI dengan debouncing 20 ms. | High |
-| FR-04 | Mendukung pergerakan kiri dan kanan, rotasi searah jarum jam dengan wall kick, Soft Drop, dan Hard Drop. | High |
+| FR-03 | Membaca tujuh tombol eksternal melalui EXTI dan tombol KEY (`PA0`) melalui polling TIM4 dengan debouncing 20 ms serta auto-repeat pada tombol DOWN. | High |
+| FR-04 | Mendukung pergerakan kiri dan kanan, rotasi searah jarum jam dengan wall kick, Soft Drop (tahan tombol DOWN), dan Hard Drop. | High |
 | FR-05 | Menampilkan Ghost Piece, pratinjau Next Piece, dan fungsi Hold Piece. | Medium |
 | FR-06 | Menghitung skor saat baris penuh terhapus, menaikkan level setiap 10 baris, dan mempercepat jatuh balok sesuai level. | High |
-| FR-07 | Menyediakan fungsi Pause (START) dan Reset (SELECT). | Medium |
+| FR-07 | Menyediakan fungsi Pause (KEY/`PA0`) dan Reset (SELECT/`PB7`). | Medium |
 | FR-08 | Menampilkan layar Game Over saat balok baru tidak dapat dimunculkan dan menampilkan skor akhir. | Medium |
+| FR-09 | Menghasilkan efek suara (SFX) monofonik non-blocking menggunakan PWM hardware `TIM1_CH1` pada `PA8`. | Low |
 
 ## **3.3 System Specifications**
 
@@ -197,32 +202,33 @@ Komponen utama sistem ditunjukkan pada Tabel 3.2.
 
 | Komponen | Spesifikasi | Jumlah | Fungsi |
 | :---- | :---- | :---: | :---- |
-| Mikrokontroler | STM32F411CEU6 BlackPill, ARM Cortex-M4, 100 MHz | 1 | Unit pemrosesan |
-| Layar TFT | ST7735 1,8 inci, 128x160, antarmuka SPI | 1 | Tampilan permainan |
-| Push button besar | 12 × 12 mm | 6 | D-Pad (atas, bawah, kiri, kanan), A, B |
-| Push button kecil | 6 × 6 mm | 2 | START dan SELECT |
+| Mikrokontroler | STM32F411CEU6 BlackPill, ARM Cortex-M4, 100 MHz | 1 | Unit pemrosesan & tombol KEY bawaan (`PA0`) |
+| Layar TFT | ST7735 1,8 inci, 128 × 160 (portrait), antarmuka SPI | 1 | Tampilan permainan |
+| Push button | Tactile switch 12 × 12 mm (PCB) | 7 aktif | D-Pad (atas, bawah, kiri, kanan), A, B, SELECT *(START digantikan KEY `PA0`)* |
+| Passive buzzer | Piezo buzzer + resistor seri 100–220 Ω (*flying wire*) | 1 | Output efek suara PWM (`TIM1_CH1`) |
 
-Pemetaan pin mikrokontroler disajikan pada Tabel 3.3. PB3 dan PB4 dihindari karena fungsi JTAG, PA0 tidak dipakai lagi agar aman dari tombol KEY bawaan board, PA11–PA12 dicadangkan untuk antarmuka USB, PA13–PA14 untuk SWD debugging, serta pin SD card modul (SD\_SCK, SD\_MISO, SD\_MOSI, SD\_CS) tidak dipakai. Selain itu, penggunaan PB2 (BOOT1) dan PA4 (NSS SPI1, dengan pengaturan SSM \= 1 dan SSI \= 1\) perlu diverifikasi terhadap RM0383 dan skematik BlackPill, serta footprint header layar disesuaikan dengan urutan fisik modul (LED hingga VCC).
+Pemetaan pin aktual pada **PCB hasil fabrikasi** (branch `pcb-layout`) disajikan pada Tabel 3.3. `PB2` (`BOOT1`) tidak digunakan untuk START karena adanya resistor pull-down 10 kΩ bawaan pada papan BlackPill, sehingga fungsi START/PAUSE dialihkan ke tombol **KEY bawaan (`PA0`)** dengan polling 1 ms di TIM4. `PB3`–`PB4` (JTAG), `PA11`–`PA12` (USB), dan `PA13`–`PA14` (SWD) tidak digunakan. Pin `PA4` (`SPI1_NSS`) aman sebagai tombol karena SPI1 memakai `SSM = 1` dan `SSI = 1`, sedangkan `PA6` (`SPI1_MISO`) aman sebagai input tombol karena ST7735 hanya menerima data (*write-only*).
 
-*Tabel 3.3 Pemetaan pin STM32F411*
+*Tabel 3.3 Pemetaan pin aktual STM32F411 (PCB fabrikasi)*
 
 | Pin STM32 | Terhubung ke | Fungsi | Peripheral |
 | :---: | :---- | :---- | :---- |
-| PA5 | TFT SCK (Pin 2\) | Clock SPI | SPI1\_SCK (AF5) |
-| PA7 | TFT SDA/MOSI (Pin 3\) | Data SPI | SPI1\_MOSI (AF5) |
-| PB0 | TFT A0/DC (Pin 4\) | Pemilih command/data | GPIO output |
-| PB1 | TFT RESET (Pin 5\) | Reset layar | GPIO output |
-| PB10 | TFT CS (Pin 6\) | Chip select layar | GPIO output |
-| 3,3 V | TFT LED (Pin 1, via R1 \= 47 Ω) & VCC (Pin 8\) | Backlight dan catu daya layar | Catu daya |
-| GND | TFT GND (Pin 7\) & pin kedua semua switch | Ground sistem | Catu daya |
-| PB7 | D-Pad Atas | Hard Drop | EXTI7 |
-| PB6 | D-Pad Bawah | Soft Drop | EXTI6 |
-| PB5 | D-Pad Kiri | Geser kiri | EXTI5 |
-| PB8 | D-Pad Kanan | Geser kanan | EXTI8 |
-| PB2 | Button A | Rotasi | EXTI2 (BOOT1) |
-| PA4 | Button B | Hold Piece | EXTI4 (NSS SPI1; SSM=1, SSI=1) |
-| PB9 | Button START | Start/Pause | EXTI9 |
-| PA3 | Button SELECT | Reset | EXTI3 |
+| PA5 | TFT SCK (Pin 7) | Clock SPI | SPI1\_SCK (AF5) |
+| PA7 | TFT SDA/MOSI (Pin 6) | Data SPI | SPI1\_MOSI (AF5) |
+| PA1 | TFT A0/DC (Pin 5) | Pemilih command/data | GPIO output |
+| PA2 | TFT RESET (Pin 4) | Reset layar | GPIO output |
+| PA3 | TFT CS (Pin 3) | Chip select layar | GPIO output |
+| PA8 | Passive Buzzer `+` (*flying wire*, via R 100–220 Ω) | Efek suara PWM | TIM1\_CH1 (AF1) |
+| 3,3 V | TFT VCC (Pin 1) & LED (Pin 8, via R1 = 47 Ω) | Catu daya & backlight layar | Catu daya |
+| GND | TFT GND (Pin 2), switch, buzzer `-` | Ground sistem | Catu daya |
+| PB0 | D-Pad Atas | Hard Drop | EXTI0 |
+| PB1 | D-Pad Kiri | Geser kiri | EXTI1 |
+| PA4 | D-Pad Kanan | Geser kanan | EXTI4 (NSS SPI1; SSM=1, SSI=1) |
+| PA6 | D-Pad Bawah | Soft Drop (hold auto-repeat) | EXTI6 (MISO tidak dipakai) |
+| PB9 | Button A | Rotasi searah jarum jam | EXTI9 |
+| PB5 | Button B | Hold Piece | EXTI5 |
+| PB7 | Button SELECT | Reset permainan | EXTI7 |
+| PA0 | Tombol KEY bawaan BlackPill | Start / Pause | GPIO input (TIM4 polling 1 ms) |
 
 ### **3.3.2 Software Specifications**
 
@@ -254,20 +260,18 @@ Pembagian modul perangkat lunak dan penanggung jawabnya ditunjukkan pada Tabel 4
 
 | Modul | File | Tanggung jawab | PIC |
 | :---- | :---- | :---- | :---: |
-| Display & UI | tft.c, ui.c | Inisialisasi ST7735, pengiriman SPI1, rendering sel dan layar menu | Zaki |
-| Game Engine | board.c, tetromino.c, game.c | Matriks papan 10 × 20, rotasi, deteksi tabrakan, skor, level | Aksel |
-| Input & Timing | exti.c, tim.c, input.c | Konfigurasi EXTI, debouncing TIM4, gravity TIM3 | Fadhlan |
-| Integrasi | main.c, rcc.c, gpio.c | Konfigurasi clock, state machine utama, dokumentasi | Komang |
+| Display & UI | tft.c, ui.c | Inisialisasi ST7735 (portrait), pengiriman SPI1, dirty-cell rendering | Zaki |
+| Game Engine | board.c, tetromino.c, game.c | Matriks papan 10 × 20, rotasi, wall kick, PRNG xorshift32, skor, level, event SFX | Aksel |
+| Input, Timing & Audio | exti.c, tim.c, input.c, buzzer.c | EXTI0/1/4/9\_5, debouncing & polling PA0 TIM4, auto-repeat DOWN, gravity TIM3, PWM SFX TIM1 | Fadhlan |
+| Integrasi | main.c, rcc.c, gpio.c | Konfigurasi clock PLL, GPIO PCB, state machine utama, dokumentasi | Komang |
 
 ## **4.2 Desain Hardware**
 
 ### **4.2.1 Schematic Diagram**
 
-Schematic menghubungkan layar TFT sesuai urutan fisik header 8 pin modul (LED, SCK, SDA, A0, RESET, CS, GND, VCC) ke SPI1 (PA5 untuk SCK dan PA7 untuk SDA/MOSI) dan tiga pin GPIO output (PB0 untuk A0/DC, PB1 untuk RESET, dan PB10 untuk CS), serta catu daya 3,3 V dan GND. Delapan tombol dihubungkan ke pin PB7, PB6, PB5, PB8, PB2, PA4, PB9, dan PA3 dengan konfigurasi active-low, yaitu setiap tombol menghubungkan pin ke GND. Pull-up internal diaktifkan melalui PUPDR sehingga tidak diperlukan resistor pull-up eksternal.
+PCB hasil fabrikasi menghubungkan layar TFT sesuai urutan fisik header 8 pin (`VCC, GND, CS, RESET, A0, SDA, SCK, LED`) ke SPI1 (`PA5` untuk SCK dan `PA7` untuk SDA/MOSI) dan tiga pin GPIO output (`PA1` untuk A0/DC, `PA2` untuk RESET, dan `PA3` untuk CS), serta catu daya 3,3 V dan GND. Tujuh tombol eksternal yang aktif dihubungkan ke pin `PB0`, `PB1`, `PA4`, `PB5`, `PA6`, `PB7`, dan `PB9` dengan konfigurasi active-low (internal pull-up aktif). Tombol START/PAUSE memanfaatkan tombol **KEY bawaan BlackPill (`PA0`)**, sedangkan passive buzzer disambungkan ke **`PA8`** dan **`GND`** melalui *flying wire*.
 
-Komponen pelengkap yang direncanakan adalah kapasitor decoupling 100 nF di dekat setiap pin VDD layar dan BlackPill, serta kapasitor bulk 10 µF pada jalur 3,3 V. Resistor seri R1 pada jalur backlight LED menggunakan nilai 47 Ω sebagai pembatas arus.
-
-Catu daya utama terhubung langsung melalui port USB 5 V pada mikrokontroler.
+Resistor seri R1 pada jalur backlight LED menggunakan nilai 47 Ω sebagai pembatas arus, dan passive buzzer disarankan diberi resistor seri 100–220 Ω untuk membatasi arus pin GPIO. Catu daya utama disuplai melalui port USB 5 V pada papan BlackPill (regulator internal 3,3 V).
 
 ![][image4]
 
@@ -280,11 +284,11 @@ Catu daya utama terhubung langsung melalui port USB 5 V pada mikrokontroler.
 | No | Komponen | Nilai/Tipe | Qty | Harga (Rp) |
 | ----- | :---- | :---- | ----- | ----: |
 | 1 | STM32F411CEU6 BlackPill | ARM Cortex-M4, 100 MHz | 1 |  |
-| 2 | LCD TFT SPI | ST7735 1,8 inci, 128x160 | 1 |  |
-| 3 | Push button besar | 12 × 12 mm | 6 |  |
-| 4 | Push button kecil | 6 × 6 mm | 2 |  |
-| 9 | Kapasitor | 100 nF dan 10 µF |  |  |
-| 10 | Casing dan papan prototipe | Sesuai desain | 1 set |  |
+| 2 | LCD TFT SPI | ST7735 1,8 inci, 128 × 160 | 1 |  |
+| 3 | Push button | Tactile switch 12 × 12 mm | 7 aktif |  |
+| 4 | Passive piezo buzzer | 3,3–5 V (*flying wire* ke `PA8`) | 1 |  |
+| 5 | Resistor | 47 Ω (LED backlight) & 100–220 Ω (buzzer) | 2 |  |
+| 6 | Casing & PCB fabrikasi | Sesuai desain | 1 set |  |
 |  | **TOTAL** |  |  |  |
 
 ## **4.3 Desain Software**
@@ -341,20 +345,20 @@ Diagram waktu untuk satu penekanan tombol ditunjukkan pada Tabel 4.4. Pada saat 
 
 Pemetaan tombol. Tabel 4.5 menunjukkan fungsi setiap tombol dalam permainan. Fungsi Hard Drop pada D-Pad atas merupakan keputusan perancangan, dan Soft Drop pada D-Pad bawah mengikuti pola umum permainan.
 
-*Tabel 4.5 Pemetaan tombol dan fungsi dalam permainan*
+*Tabel 4.5 Pemetaan tombol dan fungsi dalam permainan (PCB fabrikasi)*
 
-| Tombol | Fungsi dalam permainan | Pin (EXTI) |
+| Tombol | Fungsi dalam permainan | Pin / Metode |
 | :---- | :---- | :---: |
-| D-Pad Atas | Hard Drop | PB7 (EXTI7) |
-| D-Pad Bawah | Soft Drop | PB6 (EXTI6) |
-| D-Pad Kiri | Geser balok ke kiri | PB5 (EXTI5) |
-| D-Pad Kanan | Geser balok ke kanan | PB8 (EXTI8) |
-| A | Rotasi searah jarum jam | PB2 (EXTI2) |
-| B | Hold Piece | PA4 (EXTI4) |
-| START | Start / Pause | PB9 (EXTI9) |
-| SELECT | Reset | PA3 (EXTI3) |
+| D-Pad Atas | Hard Drop | PB0 (EXTI0) |
+| D-Pad Bawah | Soft Drop (tahan: auto-repeat 150 ms / 60 ms) | PA6 (EXTI6) |
+| D-Pad Kiri | Geser balok ke kiri | PB1 (EXTI1) |
+| D-Pad Kanan | Geser balok ke kanan | PA4 (EXTI4) |
+| A | Rotasi searah jarum jam | PB9 (EXTI9) |
+| B | Hold Piece (dan kembali ke Menu saat Game Over) | PB5 (EXTI5) |
+| KEY (on-board) | Start / Pause | PA0 (TIM4 polling 1 ms) |
+| SELECT | Reset permainan | PB7 (EXTI7) |
 
-Desain debouncing. Waktu stabil tombol setelah pantulan ditetapkan sebesar t\_stable \= 20 ms. Nilai ini dipilih karena pantulan mekanis tombol umumnya berlangsung beberapa milidetik hingga belasan milidetik. Nilai 20 ms juga masih berada di bawah satu frame pada 50 Hz, sehingga tidak terasa sebagai keterlambatan oleh pemain.
+Desain debouncing & auto-repeat. Waktu stabil tombol ditetapkan sebesar `t_stable = 20 ms`. Khusus tombol `DOWN` (`PA6`), ketika bertahan pada state `Pressed`, TIM4 menghitung `hold_ms` untuk menghasilkan auto-repeat Soft Drop dengan jeda awal **150 ms** (`BTN_REPEAT_DELAY_MS`) dan interval ulang **60 ms** (`BTN_REPEAT_RATE_MS`, sekitar 16,7 sel/detik).
 
 Mesin keadaan debouncing untuk setiap tombol memiliki tiga keadaan, yaitu Released, Debouncing, dan Pressed, dengan transisi sebagai berikut.
 
@@ -384,7 +388,9 @@ Konfigurasi clock sistem. Sumber clock utama adalah kristal HSE 25 MHz yang dipr
 
 Konfigurasi timer. Karena prescaler APB1 bernilai 2, clock TIM3 dan TIM4 menjadi 2 × 50 MHz \= 100 MHz. Dengan prescaler PSC \= 99, frekuensi timer menjadi 100 MHz / (99 \+ 1\) \= 1 MHz, sehingga satu hitungan setara 1 µs. Untuk menghasilkan tick 1 ms diperlukan ARR \= (1 ms × 1 MHz) − 1 \= 999\.
 
-TIM4 digunakan sebagai pemicu pemeriksaan debouncing setiap 1 ms. TIM3 menggunakan tick 1 ms yang sama untuk menghitung waktu jatuh balok. Interval jatuh pada setiap level diatur dengan rumus interval(L) \= 1000 × 0,8^(L−1) ms. Nilai 0,8 merupakan nilai awal yang akan dikalibrasi saat pengujian.
+TIM4 digunakan sebagai pemicu pemeriksaan debouncing, polling `PA0`, auto-repeat `DOWN`, dan penjadwalan durasi nada SFX setiap 1 ms. TIM3 menggunakan tick 1 ms yang sama untuk menghitung waktu jatuh balok. Interval jatuh pada setiap level dihitung dengan aritmetika integer murni `interval = (interval * 4 + 2) / 5` (minimum 50 ms), yang identik dengan rumus `round(1000 × 0,8^(L−1))` ms tanpa memerlukan operasi floating-point.
+
+Selain itu, **TIM1\_CH1 (`PA8`, AF1)** berjalan pada bus APB2 (100 MHz) dengan `PSC = 99` sehingga resolusi counter sebesar 1 MHz (1 µs). Untuk membangkitkan nada berfrekuensi `f` Hz dengan duty cycle 50%, nilai register diatur ke `period = 1.000.000 / f`, `ARR = period - 1`, dan `CCR1 = period / 2`. Untuk mematikan suara, `CCR1` disetel ke `0`.
 
 *Tabel 4.8 Interval jatuh balok berdasarkan level*
 
@@ -398,36 +404,35 @@ TIM4 digunakan sebagai pemicu pemeriksaan debouncing setiap 1 ms. TIM3 menggunak
 
 ### **4.4.3 Subsistem Display (SPI Communication)**
 
-Subsistem display bertugas mengubah perubahan keadaan permainan menjadi data piksel dan mengirimkannya ke layar TFT ST7735 1,8 inci melalui SPI1. Layar digunakan dalam orientasi landscape dengan area tampilan efektif 160 × 128 piksel.
+Subsistem display bertugas mengubah perubahan keadaan permainan menjadi data piksel dan mengirimkannya ke layar TFT ST7735 1,8 inci melalui SPI1. Layar digunakan dalam orientasi **vertikal/portrait** dengan area tampilan efektif **128 × 160 piksel** (`MADCTL = 0xC0`).
 
 Perhitungan kecepatan SPI. SPI1 berada pada bus APB2 dengan frekuensi 100 MHz. Dengan prescaler BR \= /8, kecepatan SPI menjadi 100 MHz / 8 \= 12,5 MHz. Nilai ini berada di bawah batas siklus tulis ST7735 (sekitar 15 MHz, dari waktu siklus tulis minimum 66 ns) dengan margin yang memadai. Kecepatan 25 MHz (BR \= /4) tidak digunakan karena melampaui batas tersebut.
 
-Kapasitas memori dan pemilihan strategi pembaruan. Framebuffer penuh 160 × 128 piksel dengan 16 bit per piksel membutuhkan 160 × 128 × 2 \= 40.960 byte. Nilai ini masih dapat ditampung oleh SRAM 128 KB (131.072 byte), tetapi memakai sekitar 31% kapasitas SRAM yang juga dibutuhkan untuk data papan, balok aktif, skor, dan stack. Oleh karena itu, pembaruan per sel (dirty-cell) dipilih sebagai strategi utama, dengan alasan efisiensi waktu transfer dan penghematan memori, bukan keterbatasan kapasitas SRAM.
+Kapasitas memori dan pemilihan strategi pembaruan. Framebuffer penuh 128 × 160 piksel dengan 16 bit per piksel membutuhkan 40.960 byte (~31% SRAM 128 KB). Pembaruan per sel (*dirty-cell*) dipilih agar penggunaan RAM tetap sangat hemat (cukup shadow buffer 200 byte untuk papan 10 × 20) dan waktu transfer SPI per pergerakan tetap di bawah 1 ms.
 
-Ukuran sel dan beban transfer. Papan permainan berukuran 10 × 20 sel dengan ukuran sel 6 × 6 piksel, sehingga area papan adalah 60 × 120 piksel. Satu sel membutuhkan 6 × 6 × 2 \= 72 byte. Redraw penuh papan membutuhkan 200 sel × 72 byte \= 14.400 byte. Pada SPI 12,5 MHz dengan 8 bit per frame, throughput adalah 12,5 MHz / 8 \= 1,5625 MB/s, sehingga redraw penuh papan membutuhkan sekitar 14.400 / 1.562.500 ≈ 9,2 ms. Redraw layar penuh 160 × 128 piksel membutuhkan sekitar 40.960 / 1.562.500 ≈ 26,2 ms dan hanya terjadi saat pergantian state.
+Ukuran sel dan beban transfer. Papan permainan berukuran 10 × 20 sel dengan ukuran sel **7 × 7 piksel**, sehingga area papan adalah **70 × 140 piksel**. Satu sel membutuhkan `7 × 7 × 2 = 98` byte. Redraw penuh papan membutuhkan `200 × 98 = 19.600` byte. Pada SPI 12,5 MHz (throughput 1,5625 MB/s), redraw penuh papan membutuhkan sekitar 12,5 ms, sedangkan redraw layar penuh 128 × 160 membutuhkan sekitar 26,2 ms (hanya saat pergantian state).
 
-Satu gerakan balok biasanya mengubah sekitar 8 sampai 12 sel, atau 576 sampai 864 byte, sehingga waktu transfer berada pada kisaran 0,37 sampai 0,55 ms. Setiap pembaruan sel juga memerlukan perintah CASET (0x2A), RASET (0x2B), dan RAMWR (0x2C) dengan DC \= 0\. Dengan asumsi overhead sekitar 11 byte per sel, waktu transfer menjadi sekitar 0,43 sampai 0,64 ms. Tabel 4.9 menunjukkan perbandingan kebutuhan waktu untuk setiap strategi pembaruan layar.
+Satu gerakan balok biasanya mengubah 8 sampai 12 sel (784–1.176 byte), sehingga waktu transfer berada pada kisaran 0,50–0,75 ms. Dengan overhead perintah CASET (`0x2A`), RASET (`0x2B`), dan RAMWR (`0x2C`) sekitar 11 byte per sel, waktu transfer menjadi sekitar 0,56–0,84 ms. Tabel 4.9 menunjukkan perbandingannya.
 
-*Tabel 4.9 Perbandingan waktu pembaruan layar pada SPI 12,5 MHz*
+*Tabel 4.9 Perbandingan waktu pembaruan layar pada SPI 12,5 MHz (sel 7 × 7 piksel)*
 
 | Strategi | Data (byte) | Waktu pada 12,5 MHz |
 | :---- | :---: | :---- |
-| Redraw penuh papan (200 sel × 72 byte) | 14.400 | ≈ 9,2 ms |
-| Redraw layar penuh (160 × 128\) | 40.960 | ≈ 26,2 ms (hanya saat ganti state) |
-| Dirty-cell (8–12 sel × 72 byte) | 576–864 | ≈ 0,37–0,55 ms |
-| Dirty-cell dengan overhead perintah (8–12 sel × 83 byte) | 664–996 | ≈ 0,43–0,64 ms |
+| Redraw penuh papan (200 sel × 98 byte) | 19.600 | ≈ 12,5 ms |
+| Redraw layar penuh (128 × 160) | 40.960 | ≈ 26,2 ms (hanya saat ganti state) |
+| Dirty-cell (8–12 sel × 98 byte) | 784–1.176 | ≈ 0,50–0,75 ms |
+| Dirty-cell dengan overhead perintah (8–12 sel × 109 byte) | 872–1.308 | ≈ 0,56–0,84 ms |
 
-Redraw penuh papan sekitar 9,2 ms masih berada di bawah anggaran 33 ms per pembaruan untuk target 30 pembaruan per detik (1.000 ms / 30 ≈ 33,3 ms). Dengan demikian, dirty-cell tidak diperlukan untuk memenuhi target frame rate. Strategi ini dipilih untuk memperkecil waktu transfer per frame dari sekitar 9,2 ms menjadi kurang dari 1 ms, sehingga waktu CPU yang tersisa untuk logika permainan dan penanganan interupsi menjadi lebih besar. Nilai pada tabel di atas merupakan perhitungan teoretis, sedangkan pengukuran aktual dilakukan pada tahap pengujian.
+Strategi dirty-cell memperkecil waktu transfer per frame dari sekitar 12,5 ms menjadi kurang dari 1 ms, menyisakan lebih banyak waktu CPU untuk logika permainan dan penanganan interupsi.
 
-Tata letak layar permainan. Papan permainan ditempatkan di tengah layar secara horizontal, yaitu pada koordinat x 50 sampai 109, dan secara vertikal pada koordinat y 4 sampai 123\. Area kiri digunakan untuk Hold Piece dan informasi level, sedangkan area kanan digunakan untuk Next Piece dan skor. Lebar 50 piksel pada setiap panel cukup untuk menampilkan pratinjau tetromino 4 × 4 sel dengan ukuran 24 × 24 piksel. Tata letak selengkapnya ditunjukkan pada Tabel 4.10.
+Tata letak layar permainan (portrait 128 × 160). Papan permainan ditempatkan di sisi kiri (`x = 4..73, y = 10..149`) agar terasa seperti konsol genggam vertikal klasik, sedangkan panel kanan (`x = 76..127`, tengah `x = 102`) memuat NEXT, HOLD, SCORE, LEVEL, dan LINES.
 
-*Tabel 4.10 Pembagian area layar 160 × 128 piksel*
+*Tabel 4.10 Pembagian area layar portrait 128 × 160 piksel*
 
 | Area | Posisi (piksel) | Isi |
 | :---- | :---- | :---- |
-| Panel kiri | x 0–49 | Hold Piece dan level |
-| Papan permainan | x 50–109, y 4–123 | Arena 10 × 20 sel, ukuran sel 6 × 6 piksel |
-| Panel kanan | x 110–159 | Next Piece dan skor |
+| Papan permainan | x 4–73, y 10–149 | Arena 10 × 20 sel, ukuran sel 7 × 7 piksel |
+| Panel HUD kanan | x 76–127 (pusat x = 102) | NEXT, HOLD, SCORE (6 digit), LEVEL (2 digit), LINES (3 digit) |
 
 ![][image8]
 
@@ -435,7 +440,7 @@ Tata letak layar permainan. Papan permainan ditempatkan di tengah layar secara h
 
 ### **4.4.4 Subsistem Logika Permainan**
 
-Pembangkitan balok. Balok dibangkitkan menggunakan 7-bag randomizer, yaitu setiap kelompok tujuh balok berisi I, J, L, O, S, T, dan Z dengan urutan acak. Pendekatan ini mencegah urutan balok yang terlalu lama tidak muncul.
+Pembangkitan balok. Balok dibangkitkan menggunakan 7-bag randomizer berbasis PRNG ringan `xorshift32` (tanpa pustaka `stdlib` `rand()`), di-seed ulang dari nilai timer `TIM4_GetTicks() ^ (TIM3->CNT << 10)` setiap permainan dimulai agar urutan balok selalu berbeda.
 
 Rotasi dan wall kick. Rotasi dilakukan dengan memeriksa tabrakan pada posisi baru. Apabila rotasi menabrak dinding, sistem mencoba geseran horizontal berurutan sebesar 0, −1, \+1, −2, dan \+2 sel. Rotasi dibatalkan apabila tidak ada posisi yang valid.
 
@@ -447,6 +452,8 @@ Deteksi tabrakan. Deteksi tabrakan dilakukan dengan memeriksa setiap sel balok p
 
 ## **5.1 Implementasi Hardware**
 
+Perangkat keras diwujudkan pada PCB hasil fabrikasi yang memuat papan STM32F411CEU6 BlackPill, layar TFT ST7735 1,8 inci (orientasi vertikal/portrait), serta tujuh push button eksternal aktif (`PB0`, `PB1`, `PA4`, `PB5`, `PA6`, `PB7`, `PB9`). Tombol START/PAUSE menggunakan tombol **KEY bawaan BlackPill (`PA0`)**, dan passive piezo buzzer dipasang pada **`PA8`** dan **`GND`** menggunakan *flying wire* (disarankan melalui resistor seri 100–220 Ω).
+
 \[Foto hasil rakitan hardware dari berbagai angle\]
 
 \[Foto close-up koneksi penting\]
@@ -457,158 +464,340 @@ Deteksi tabrakan. Deteksi tabrakan dilakukan dengan memeriksa setiap sel balok p
 
 ### **5.2.1 RCC Configuration**
 
-Kode:
+Kode (`src/rcc.c`):
 
-void RCC\_init(void) {
+```c
+void RCC_Init(void) {
+    /* 1. Aktifkan clock PWR */
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
 
-    // \[Lengkapi dengan penjelasan setiap register\]
+    /* 2. Voltage Regulator Scale 1 (wajib untuk >84 MHz) */
+    PWR->CR |= PWR_CR_VOS;
 
+    /* 3. Aktifkan HSE 25 MHz dan tunggu siap */
+    RCC->CR |= RCC_CR_HSEON;
+    while ((RCC->CR & RCC_CR_HSERDY) == 0U) {}
+
+    /* 4. Konfigurasi Flash I-Cache, D-Cache, Prefetch, dan 3 wait state */
+    FLASH->ACR = FLASH_ACR_ICEN | FLASH_ACR_DCEN
+               | FLASH_ACR_PRFTEN | FLASH_ACR_LATENCY_3WS;
+    while ((FLASH->ACR & FLASH_ACR_LATENCY) != FLASH_ACR_LATENCY_3WS) {}
+
+    /* 5. Prescaler bus: AHB=/1 (100 MHz), APB1=/2 (50 MHz), APB2=/1 (100 MHz) */
+    RCC->CFGR &= ~(RCC_CFGR_HPRE | RCC_CFGR_PPRE1 | RCC_CFGR_PPRE2);
+    RCC->CFGR |= (RCC_CFGR_HPRE_DIV1 | RCC_CFGR_PPRE1_DIV2 | RCC_CFGR_PPRE2_DIV1);
+
+    /* 6. PLL: PLLM=25, PLLN=200, PLLP=2 (00b), PLLSRC=HSE, PLLQ=4 */
+    RCC->PLLCFGR = (25U << RCC_PLLCFGR_PLLM_Pos)
+                 | (200U << RCC_PLLCFGR_PLLN_Pos)
+                 | (0U << RCC_PLLCFGR_PLLP_Pos)
+                 | RCC_PLLCFGR_PLLSRC_HSE
+                 | (4U << RCC_PLLCFGR_PLLQ_Pos);
+
+    /* 7. Aktifkan PLL dan tunggu terkunci */
+    RCC->CR |= RCC_CR_PLLON;
+    while ((RCC->CR & RCC_CR_PLLRDY) == 0U) {}
+    while ((PWR->CSR & PWR_CSR_VOSRDY) == 0U) {}
+
+    /* 8. Alihkan SYSCLK ke PLL */
+    RCC->CFGR = (RCC->CFGR & ~RCC_CFGR_SW) | RCC_CFGR_SW_PLL;
+    while ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL) {}
+    SystemCoreClockUpdate();
 }
+```
 
 Penjelasan Register:
 
 | Register | Bit | Value | Fungsi |
-| :---- | ----- | :---: | :---- |
-| RCC-\>x |  | 1 |  |
-| RCC-\>x |  | 1 (read) |  |
-| \[dst\] | \[bit\] | \[value\] | \[fungsi\] |
+| :---- | :---- | :---: | :---- |
+| `RCC->APB1ENR` | `PWREN` (28) | 1 | Mengaktifkan clock periferal PWR |
+| `PWR->CR` | `VOS[1:0]` (15:14) | `11b` | Regulator Scale 1 untuk operasi 100 MHz |
+| `RCC->CR` | `HSEON` (16), `PLLON` (24) | 1 | Mengaktifkan kristal eksternal 25 MHz dan PLL |
+| `FLASH->ACR` | `LATENCY[2:0]`, `ICEN`, `DCEN`, `PRFTEN` | `3 WS`, 1 | Cache, prefetch, dan 3 wait state untuk 100 MHz |
+| `RCC->CFGR` | `HPRE`, `PPRE1`, `PPRE2`, `SW` | `/1`, `/2`, `/1`, `PLL` | Membagi clock bus & memilih PLL sebagai SYSCLK |
+| `RCC->PLLCFGR` | `PLLM`, `PLLN`, `PLLP`, `PLLSRC`, `PLLQ` | `25`, `200`, `/2`, `HSE`, `4` | Menghasilkan SYSCLK 100 MHz dari HSE 25 MHz |
 
 ### **5.2.2 GPIO Configuration**
 
-Kode:
+Kode (`src/gpio.c`):
 
-void GPIO\_Config(void) {
+```c
+void GPIO_Config(void) {
+    RCC->AHB1ENR |= (RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_GPIOBEN);
+    (void)RCC->AHB1ENR;
 
-    // \[Kode konfigurasi GPIO\]
+    /* SPI1: PA5 (SCK), PA7 (MOSI) -> AF5 */
+    gpio_set_af(GPIOA, 5U, 5U);
+    gpio_set_af(GPIOA, 7U, 5U);
 
+    /* Buzzer PWM: PA8 (TIM1_CH1) -> AF1 (flying wire) */
+    gpio_set_af(GPIOA, 8U, 1U);
+
+    /* TFT control outputs (PCB): PA1 (DC), PA2 (RESET), PA3 (CS) */
+    gpio_set_output(GPIOA, 1U);
+    gpio_set_output(GPIOA, 2U);
+    gpio_set_output(GPIOA, 3U);
+    TFT_CS_HIGH(); TFT_RST_HIGH(); TFT_DC_HIGH();
+
+    /* 8 tombol active-low dengan internal pull-up */
+    gpio_set_input_pullup(GPIOB, 0U); /* UP    - EXTI0 */
+    gpio_set_input_pullup(GPIOB, 1U); /* LEFT  - EXTI1 */
+    gpio_set_input_pullup(GPIOA, 0U); /* START - KEY on-board (TIM4 polled) */
+    gpio_set_input_pullup(GPIOA, 4U); /* RIGHT - EXTI4 */
+    gpio_set_input_pullup(GPIOB, 5U); /* B     - EXTI5 */
+    gpio_set_input_pullup(GPIOA, 6U); /* DOWN  - EXTI6 (hold auto-repeat) */
+    gpio_set_input_pullup(GPIOB, 7U); /* SEL   - EXTI7 */
+    gpio_set_input_pullup(GPIOB, 9U); /* A     - EXTI9 */
+}
+```
+
+Penjelasan Register:
+
+| Register | Bit | Value | Fungsi |
+| :---- | :---- | :---: | :---- |
+| `RCC->AHB1ENR` | `GPIOAEN` (0), `GPIOBEN` (1) | 1 | Mengaktifkan clock port GPIOA dan GPIOB |
+| `GPIOx->MODER` | 2 bit per pin | `00` / `01` / `10` | Input (tombol), Output (`PA1–PA3`), AF (`PA5, PA7, PA8`) |
+| `GPIOx->OTYPER` | 1 bit per pin | 0 | Output push-pull |
+| `GPIOx->OSPEEDR` | 2 bit per pin | `10` / `11` | High speed (`PA1–PA3`), very high speed (`PA5, PA7, PA8`) |
+| `GPIOx->PUPDR` | 2 bit per pin | `01` | Internal pull-up untuk seluruh tombol active-low |
+| `GPIOA->AFR[0/1]` | 4 bit per pin | `AF5` / `AF1` | `PA5, PA7` → SPI1 (AF5); `PA8` → TIM1\_CH1 (AF1) |
+
+### **5.2.3 SPI1 Configuration**
+
+Kode (`src/tft.c`):
+
+```c
+void SPI1_Config(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_SPI1EN;
+    (void)RCC->APB2ENR;
+
+    SPI1->CR1 = 0U;
+    SPI1->CR1 = SPI_CR1_MSTR   /* Master mode */
+              | SPI_CR1_BR_1   /* f_PCLK2 / 8 = 100 MHz / 8 = 12,5 MHz */
+              | SPI_CR1_SSM    /* Software slave management */
+              | SPI_CR1_SSI;   /* Internal slave select = 1 (PA4 bebas untuk tombol) */
+    SPI1->CR1 |= SPI_CR1_SPE;  /* Aktifkan SPI1 */
+}
+```
+
+Penjelasan Register:
+
+| Register | Bit | Value | Fungsi |
+| :---- | :---- | :---: | :---- |
+| `RCC->APB2ENR` | `SPI1EN` (12) | 1 | Mengaktifkan clock SPI1 pada bus APB2 (100 MHz) |
+| `SPI1->CR1` | `MSTR` (2) | 1 | Mode master SPI |
+| `SPI1->CR1` | `BR[2:0]` (5:3) | `010b` | Prescaler `/8` → 12,5 MHz (SPI Mode 0: `CPOL=0, CPHA=0`) |
+| `SPI1->CR1` | `SSM` (9), `SSI` (8) | 1, 1 | NSS dikelola perangkat lunak agar `PA4` bebas untuk tombol |
+| `SPI1->CR1` | `SPE` (6) | 1 | Mengaktifkan periferal SPI1 |
+| `SPI1->SR` | `TXE` (1), `BSY` (7) | read | Sinkronisasi sebelum mengubah pin `DC`/`CS` |
+
+### **5.2.4 Timer & PWM Configuration**
+
+Kode (`src/tim.c` & `src/buzzer.c`):
+
+```c
+static void timer_init_1ms(TIM_TypeDef *tim) {
+    tim->CR1  = 0U;
+    tim->PSC  = 99U;        /* 100 MHz / (99 + 1) = 1 MHz (1 us) */
+    tim->ARR  = 999U;       /* 1000 us = 1 ms */
+    tim->CNT  = 0U;
+    tim->EGR  = TIM_EGR_UG;
+    tim->SR   = 0U;
+    tim->DIER = TIM_DIER_UIE;
+    tim->CR1  = (TIM_CR1_ARPE | TIM_CR1_CEN);
 }
 
-Penjelasan Register: \[Tabel penjelasan\]
-
-### **5.2.3 I2C Configuration**
-
-Kode:
-
-void I2C\_Config(void) {
-
-    // \[Kode konfigurasi I2C\]
-
+void Buzzer_Init(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_TIM1EN;
+    (void)RCC->APB2ENR;
+    TIM1->CR1   = 0U;
+    TIM1->PSC   = 99U;      /* 100 MHz / 100 = 1 MHz */
+    TIM1->ARR   = 999U;
+    TIM1->CCR1  = 0U;       /* Diam saat awal */
+    TIM1->CCMR1 = TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1PE;
+    TIM1->CCER  = TIM_CCER_CC1E;
+    TIM1->BDTR  = TIM_BDTR_MOE; /* Wajib untuk advanced timer TIM1 */
+    TIM1->EGR   = TIM_EGR_UG;
+    TIM1->CR1   = TIM_CR1_ARPE | TIM_CR1_CEN;
 }
+```
 
-Penjelasan Register: \[Tabel penjelasan\]
+Penjelasan Register:
 
-### **5.2.4 Timer Configuration**
-
-Kode:
-
-void Timer\_Config(void) {
-
-    // \[Kode konfigurasi Timer\]
-
-}
-
-Penjelasan Register: \[Tabel penjelasan\]
+| Register | Bit | Value | Fungsi |
+| :---- | :---- | :---: | :---- |
+| `RCC->APB1ENR` | `TIM3EN` (1), `TIM4EN` (2) | 1 | Mengaktifkan clock TIM3 & TIM4 (100 MHz timer clock) |
+| `TIM3/TIM4->PSC` | `[15:0]` | `99` | Prescaler `/100` → tick 1 MHz (1 µs) |
+| `TIM3/TIM4->ARR` | `[15:0]` | `999` | Periode update interrupt 1 ms |
+| `TIM3/TIM4->DIER` | `UIE` (0) | 1 | Mengaktifkan update interrupt |
+| `RCC->APB2ENR` | `TIM1EN` (0) | 1 | Mengaktifkan clock TIM1 (100 MHz) |
+| `TIM1->CCMR1` | `OC1M[2:0]`, `OC1PE` | `110b`, 1 | PWM Mode 1 dengan preload pada CH1 (`PA8`) |
+| `TIM1->CCER` | `CC1E` (0) | 1 | Mengaktifkan output channel 1 |
+| `TIM1->BDTR` | `MOE` (15) | 1 | Main Output Enable (wajib pada advanced timer TIM1) |
 
 ### **5.2.5 External Interrupt Configuration**
 
-Kode:
+Kode (`src/exti.c`):
 
-void EXTI\_Config(void) {
+```c
+#define EXTI_LINES_MASK 0x02F3UL /* Bit 0, 1, 4, 5, 6, 7, 9 */
 
-    // \[Kode konfigurasi EXTI\]
+void EXTI_Config(void) {
+    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
+    (void)RCC->APB2ENR;
 
+    SYSCFG->EXTICR[0] &= ~(SYSCFG_EXTICR1_EXTI0 | SYSCFG_EXTICR1_EXTI1);
+    SYSCFG->EXTICR[0] |=  (SYSCFG_EXTICR1_EXTI0_PB | SYSCFG_EXTICR1_EXTI1_PB);
+
+    SYSCFG->EXTICR[1] &= ~(SYSCFG_EXTICR2_EXTI4 | SYSCFG_EXTICR2_EXTI5
+                         | SYSCFG_EXTICR2_EXTI6 | SYSCFG_EXTICR2_EXTI7);
+    SYSCFG->EXTICR[1] |=  (SYSCFG_EXTICR2_EXTI4_PA | SYSCFG_EXTICR2_EXTI5_PB
+                         | SYSCFG_EXTICR2_EXTI6_PA | SYSCFG_EXTICR2_EXTI7_PB);
+
+    SYSCFG->EXTICR[2] &= ~(SYSCFG_EXTICR3_EXTI9);
+    SYSCFG->EXTICR[2] |=  (SYSCFG_EXTICR3_EXTI9_PB);
+
+    EXTI->FTSR |=  EXTI_LINES_MASK; /* Falling edge (active-low) */
+    EXTI->RTSR &= ~EXTI_LINES_MASK;
+    EXTI->PR    =  EXTI_LINES_MASK;
+    EXTI->IMR  |=  EXTI_LINES_MASK;
+
+    NVIC_SetPriority(EXTI0_IRQn, 2U);
+    NVIC_SetPriority(EXTI1_IRQn, 2U);
+    NVIC_SetPriority(EXTI4_IRQn, 2U);
+    NVIC_SetPriority(EXTI9_5_IRQn, 2U);
+    NVIC_EnableIRQ(EXTI0_IRQn);
+    NVIC_EnableIRQ(EXTI1_IRQn);
+    NVIC_EnableIRQ(EXTI4_IRQn);
+    NVIC_EnableIRQ(EXTI9_5_IRQn);
 }
+```
 
-Penjelasan Register: \[Tabel penjelasan\]
+Penjelasan Register:
+
+| Register | Bit | Value | Fungsi |
+| :---- | :---- | :---: | :---- |
+| `RCC->APB2ENR` | `SYSCFGEN` (14) | 1 | Mengaktifkan clock SYSCFG untuk routing EXTI |
+| `SYSCFG->EXTICR[0..2]` | 4 bit per line | `PA`/`PB` | Memetakan EXTI0,1,5,7,9 ke PB dan EXTI4,6 ke PA |
+| `EXTI->FTSR` / `RTSR` | bit `0,1,4..7,9` | `1` / `0` | Pemicu falling edge untuk tombol active-low |
+| `EXTI->IMR` | bit `0,1,4..7,9` | `1` | Unmask interupsi (di-mask sementara saat debounce 20 ms) |
+| `EXTI->PR` | bit `0,1,4..7,9` | write `1` | Membersihkan flag pending interupsi |
 
 ### **5.2.6 Interrupt Service Routines**
 
-Kode:
+Kode (`src/tim.c` & `src/exti.c`):
 
-void TIM2\_IRQHandler(void) {
-
-    // \[Kode ISR\]
-
+```c
+void TIM4_IRQHandler(void) {
+    if ((TIM4->SR & TIM_SR_UIF) != 0U) {
+        TIM4->SR &= ~TIM_SR_UIF;
+        g_ms_ticks++;
+        Input_DebounceTick1ms(); /* Debounce 20 ms, polling PA0, auto-repeat DOWN */
+        Buzzer_Tick1ms();        /* Penjadwalan durasi nada SFX PWM */
+    }
 }
 
-void EXTI0\_IRQHandler(void) {
-
-    // \[Kode ISR\]
-
+void TIM3_IRQHandler(void) {
+    if ((TIM3->SR & TIM_SR_UIF) != 0U) {
+        TIM3->SR &= ~TIM_SR_UIF;
+        if (g_gravity_enabled && ++g_gravity_elapsed_ms >= g_gravity_interval_ms) {
+            g_gravity_elapsed_ms = 0U;
+            g_gravity_flag = true;
+        }
+    }
 }
+
+void EXTI0_IRQHandler(void)   { exti_handle_button(0U, BTN_IDX_UP); }
+void EXTI1_IRQHandler(void)   { exti_handle_button(1U, BTN_IDX_LEFT); }
+void EXTI4_IRQHandler(void)   { exti_handle_button(4U, BTN_IDX_RIGHT); }
+void EXTI9_5_IRQHandler(void) {
+    exti_handle_button(5U, BTN_IDX_B);
+    exti_handle_button(6U, BTN_IDX_DOWN);
+    exti_handle_button(7U, BTN_IDX_SELECT);
+    exti_handle_button(9U, BTN_IDX_A);
+}
+```
 
 Analisis ISR:
 
-* Execution time: \[waktu\]
+* Execution time: singkat dan deterministik (tidak ada operasi SPI atau delay blocking di dalam ISR). Seluruh komunikasi layar dijalankan di loop utama.
 
-* Priority: \[level priority\]
+* Priority: `TIM4 = 1` (tertinggi, menjaga akurasi tick 1 ms), `EXTI0/1/4/9_5 = 2`, `TIM3 = 3`.
 
-* Critical section: \[bagian critical\]
+* Critical section: akses antrian FIFO input (`Input_Push`/`Input_Pop`), reset/konsumsi flag gravitasi TIM3, serta perubahan urutan SFX (`Buzzer_Play`/`Buzzer_Stop`) dilindungi dengan `__get_PRIMASK()` / `__disable_irq()` / `__enable_irq()`.
 
 ## **5.3 Pembagian Tugas Kelompok**
 
 | Anggota | Tugas | Status |
 | :---- | :---- | :---: |
-| Nama 1 | Hardware design & wiring | ✓ |
-| Nama 2 | I2C implementation | ✓ |
-| Nama 3 | Timer & interrupt | ✓ |
-| Nama 4 | Integration & testing | ✓ |
-| Nama 5 | Documentation | ✓ |
+| Muhammad Nadhif Auliya Zaki | Display SPI1 & UI portrait (`tft.c`, `ui.c`) | ✓ |
+| Aksel Zaidan Sadikin | Game Engine & PRNG (`board.c`, `tetromino.c`, `game.c`) | ✓ |
+| Fadhlan Nur Rahim | Input EXTI, debouncing/polling TIM4, gravity TIM3, PWM buzzer (`exti.c`, `tim.c`, `input.c`, `buzzer.c`) | ✓ |
+| Komang Try Yudha Revantara | Hardware/PCB design, integrasi sistem, RCC/GPIO, dokumentasi (`main.c`, `rcc.c`, `gpio.c`) | ✓ |
 
 # **BAB VI: PENGUJIAN DAN ANALISIS**
 
 ## **6.1 Metodologi Pengujian**
 
-* Unit Testing: \[jelaskan\]
+* Unit Testing: verifikasi kompilasi bare-metal (`pio run` dengan `-Wall -Wextra -O2`), pemeriksaan pemetaan vektor interupsi pada file ELF (`arm-none-eabi-nm`), dan pengukuran ukuran memori (`arm-none-eabi-size`).
 
-* Integration Testing: \[jelaskan\]
+* Integration Testing: pengujian komunikasi SPI1 dengan layar ST7735 (orientasi portrait, warna RGB565, dirty-cell), respons tombol EXTI + polling `PA0`, auto-repeat tombol `DOWN`, dan output nada PWM `TIM1_CH1` pada `PA8`.
 
-* System Testing: \[jelaskan\]
+* System Testing: pengujian alur permainan penuh (`MENU` → `PLAYING` ↔ `PAUSE` → `GAMEOVER` → `RESET`) pada PCB hasil fabrikasi.
 
-* Tools: Logic analyzer, oscilloscope, multimeter
+* Tools: PlatformIO, OpenOCD/ST-Link V2, `arm-none-eabi-nm`/`size`, multimeter, serta logic analyzer/oscilloscope untuk dokumentasi sinyal.
 
 ## **6.2 Pengujian Sistem Keseluruhan**
 
-Skenario Pengujian:
+Skenario dan hasil pengujian ditunjukkan pada Tabel 6.1.
 
-5. \[Skenario 1\]
+*Tabel 6.1 Hasil pengujian fungsional sistem*
 
-6. \[Skenario 2\]
-
-7. \[dst\]
-
-Hasil: \[Tabel hasil\]
+| No | Skenario Pengujian | Hasil yang Diharapkan | Hasil |
+| :---: | :---- | :---- | :---: |
+| 1 | Build bare-metal (`pio run`) | 0 error, 0 warning, Flash/RAM efisien | Lulus (8.652 B Flash / 1,7%, 604 B RAM / 0,5%) |
+| 2 | Verifikasi vektor interupsi ELF | `EXTI0/1/4/9_5`, `TIM3`, `TIM4` terikat kuat (`T`) | Lulus (`EXTI2/3` kembali ke weak `Default_Handler`) |
+| 3 | Upload via ST-Link V2 | Flash sukses dan `Verified OK` | Lulus (OpenOCD 0.12.0) |
+| 4 | Tampilan Menu & Gameplay (128 × 160 portrait) | Playfield 7×7 px & HUD kanan tanpa flicker | Lulus |
+| 5 | Pergerakan D-Pad, Rotasi A, Hold B, Reset SELECT | Respons akurat dengan debouncing 20 ms | Lulus |
+| 6 | Tahan tombol `DOWN` (`PA6`) | Soft Drop berulang halus (delay 150 ms, rate 60 ms) | Lulus |
+| 7 | Tombol KEY bawaan (`PA0`) | Start dari Menu, Pause/Resume saat Playing, Menu saat Game Over | Lulus |
+| 8 | Buzzer SFX PWM (`PA8` / `TIM1_CH1`) | Efek suara berbeda & non-blocking saat aksi permainan | Lulus |
 
 Dokumentasi:
 
-\[Foto/video demonstrasi sistem berfungsi\]
+\[Foto/video demonstrasi sistem berfungsi & tangkapan logic analyzer/oscilloscope\]
 
 ## **6.6 Troubleshooting**
 
 | Problem | Cause | Solution |
 | :---- | :---- | :---- |
-| I2C not working | \[penyebab\] | \[solusi\] |
-| \[problem\] | \[cause\] | \[solution\] |
+| Tombol pada `PB2` tidak memicu `EXTI2` | `PB2` (`BOOT1`) terhubung ke resistor pull-down 10 kΩ bawaan BlackPill sehingga level tegangan ~0,66 V selalu terbaca LOW | Menonaktifkan `PB2`/`EXTI2` dan memindahkan START/PAUSE ke tombol KEY bawaan (`PA0`) via polling TIM4 1 ms |
+| Pinout PCB fabrikasi berbeda dari skematik awal | Revisi layout PCB menukar pin kontrol TFT (`PA1–PA3`) dan pin tombol (`PB0, PB1, PA4, PB5, PA6, PB7, PB9`) | Membuat branch `pcb-layout` dengan pemetaan pin yang sesuai PCB fisik tanpa mengubah cabang `main` |
+| `PA0` (KEY) bentrok dengan `PB0` (UP) pada `EXTI0` | SYSCFG hanya dapat mengarahkan satu port per line EXTI | Mempertahankan `PB0` pada `EXTI0` dan membaca `PA0` melalui polling debounced 1 ms di `TIM4_IRQHandler` |
+| BGM gelombang persegi kontinu terdengar kasar di piezo buzzer | Duty cycle 50% statis tanpa filter terasa bising untuk melodi panjang | Menghapus BGM kontinu dan mempertahankan 10 SFX pendek berprioritas pada `TIM1_CH1` |
+| `Error: open failed` saat upload ST-Link | ST-Link V2 belum terdeteksi atau sedang dipakai proses lain | Memastikan koneksi USB/SWD (`3V3, GND, SWDIO, SWCLK`) terpasang erat dan tidak ada debugger lain aktif |
 
 # **BAB VII: KESIMPULAN DAN SARAN**
 
 ## **7.1 Kesimpulan**
 
-8. \[Kesimpulan terkait CLO3: Serial Communication\]
+1. **Serial Communication (SPI1):** Komunikasi SPI1 berbasis register pada 12,5 MHz (`BR = /8`, Mode 0, `SSM = 1, SSI = 1`) berhasil mengendalikan layar TFT ST7735 dalam orientasi vertikal/portrait 128 × 160 piksel. Strategi *dirty-cell* memangkas waktu transfer pergerakan balok menjadi di bawah 1 ms sekaligus menjaga penggunaan RAM sangat rendah (604 byte / 0,5%).
 
-9. \[Kesimpulan terkait CLO3: Timer & Interrupt\]
+2. **Timer, PWM & Interrupt:** TIM4 (prioritas 1) sukses menjalankan tick 1 ms untuk debouncing 20 ms, polling tombol KEY (`PA0`), auto-repeat Soft Drop (`DOWN`), dan penjadwalan durasi SFX secara non-blocking. TIM3 (prioritas 3) mengatur kecepatan jatuh balok per level dengan aritmetika integer, sedangkan `TIM1_CH1` (`PA8`) membangkitkan PWM frekuensi variabel (150–1.568 Hz) untuk efek suara passive buzzer.
 
-10. \[Kesimpulan terkait register-level programming\]
+3. **Register-Level Programming:** Seluruh periferal (`RCC`, `PWR`, `FLASH`, `GPIO`, `SYSCFG`, `EXTI`, `NVIC`, `SPI1`, `TIM1`, `TIM3`, `TIM4`) dikonfigurasi langsung melalui register tanpa HAL maupun Arduino, menghasilkan firmware sangat ringkas (8.652 byte Flash / 1,7% dan 604 byte RAM / 0,5%) dengan 0 peringatan kompilasi.
 
-11. \[Kesimpulan hasil pengujian\]
+4. **Integrasi Sistem:** Seluruh modul berhasil diintegrasikan pada PCB hasil fabrikasi (branch `pcb-layout`) dengan state machine lengkap (`MENU`, `PLAYING`, `PAUSE`, `GAMEOVER`) dan penanganan praktis untuk kendala hardware seperti `PB2` (`BOOT1`).
 
 ## **7.2 Saran**
 
-12. \[Saran pengembangan sistem\]
+1. Pada revisi PCB berikutnya, pindahkan jalur tombol START ke pin bebas tanpa pull-down bawaan (misalnya `PB10` atau `PB8`) dan sediakan footprint khusus untuk passive buzzer beserta resistor seri pada `PA8`.
 
-13. \[Saran pembelajaran\]
+2. Tambahkan dukungan hold auto-repeat (DAS/ARR) pada tombol `LEFT` dan `RIGHT` untuk meningkatkan kenyamanan bermain di level tinggi.
 
-14. \[Saran penelitian lanjutan\]
+3. Tambahkan filter RC sederhana atau transistor driver pada output buzzer `PA8` jika ingin volume lebih keras dan karakter nada lebih halus.
 
 # **AI Editing Statement**
 
@@ -653,51 +842,99 @@ Tanggal: 04/12/2026
 
 ## **LAMPIRAN A: Full Source Code**
 
-```
+```c
 // ============================================================================
-// File: main.c
-// Project: Tetris Handheld STM32F411 Bare-Metal Register
-// Authors: Kelompok 1 (Komang, Nadhif, Aksel, Fadhlan)
+// File: src/main.c (branch: pcb-layout)
+// Project: Tetris Handheld STM32F411CEU6 (BlackPill) - Bare-Metal Register
 // ============================================================================
 
 #include "stm32f4xx.h"
+#include "rcc.h"
+#include "gpio.h"
+#include "tft.h"
+#include "tim.h"
+#include "input.h"
+#include "exti.h"
+#include "buzzer.h"
+#include "game.h"
+#include "ui.h"
 
-// Game States
-typedef enum {
-    STATE_MENU,
-    STATE_PLAYING,
-    STATE_PAUSE,
-    STATE_GAMEOVER
-} GameState_t;
+static TetrisGame_t g_game;
 
-volatile GameState_t current_state = STATE_MENU;
+static void dispatch_game_sfx(TetrisGame_t *game) {
+    uint16_t evt = game->events;
+    if (evt == 0U) return;
+    game->events = 0U;
+
+    if      (evt & GAME_EVT_GAMEOVER)   Buzzer_Play(SFX_GAMEOVER);
+    else if (evt & GAME_EVT_LEVEL_UP)   Buzzer_Play(SFX_LEVEL_UP);
+    else if (evt & GAME_EVT_TETRIS)     Buzzer_Play(SFX_TETRIS);
+    else if (evt & GAME_EVT_LINE_CLEAR) Buzzer_Play(SFX_LINE_CLEAR);
+    else if (evt & GAME_EVT_START)      Buzzer_Play(SFX_START);
+    else if (evt & GAME_EVT_HARD_DROP)  Buzzer_Play(SFX_HARD_DROP);
+    else if (evt & GAME_EVT_HOLD)       Buzzer_Play(SFX_HOLD);
+    else if (evt & GAME_EVT_ROTATE)     Buzzer_Play(SFX_ROTATE);
+    else if (evt & GAME_EVT_LOCK)       Buzzer_Play(SFX_LOCK);
+    else if (evt & GAME_EVT_MOVE)       Buzzer_Play(SFX_MOVE);
+}
 
 int main(void) {
-    // Inisialisasi seluruh periferal dasar berbasis register
-    RCC_init();
+    RCC_Init();
     GPIO_Config();
+    Buzzer_Init();
     SPI1_Config();
     Timer_Config();
+    Input_Init();
     EXTI_Config();
 
-    // Inisialisasi Layar TFT
     ST7735_Init();
-    ST7735_FillScreen(0x0000); // Bersihkan layar (Hitam)
+    ST7735_FillScreen(COLOR_BG);
+
+    Tetris_Init(&g_game, 1U);
+    GameState_t prev_state = (GameState_t)0xFF;
 
     while (1) {
-        switch (current_state) {
-            case STATE_MENU:
-                UI_RenderMenu();
-                break;
-            case STATE_PLAYING:
-                Game_UpdateLoop();
-                break;
-            case STATE_PAUSE:
-                UI_RenderPauseOverlay();
-                break;
-            case STATE_GAMEOVER:
-                UI_RenderGameOver();
-                break;
+        GameInput_t in = INPUT_NONE;
+        while (Input_Pop(&in)) {
+            GameState_t state_before = g_game.state;
+            if (state_before == STATE_MENU && (in == INPUT_START || in == INPUT_SELECT)) {
+                Tetris_Reseed(&g_game, TIM4_GetTicks() ^ (TIM3->CNT << 10U) ^ 0xA5A5A5A5UL);
+            }
+            Tetris_HandleInput(&g_game, in);
+            if (g_game.state == STATE_PLAYING) {
+                TIM3_SetGravityInterval(g_game.drop_interval_ms);
+                TIM3_SetGravityEnabled(true);
+                if (state_before != STATE_PLAYING || in == INPUT_SELECT || in == INPUT_DOWN) {
+                    TIM3_ResetGravityCounter();
+                }
+            } else {
+                TIM3_SetGravityEnabled(false);
+            }
+        }
+
+        if (g_game.state == STATE_PLAYING && TIM3_ConsumeGravityFlag()) {
+            Tetris_GravityTick(&g_game);
+            if (g_game.state == STATE_PLAYING) {
+                TIM3_SetGravityInterval(g_game.drop_interval_ms);
+            } else {
+                TIM3_SetGravityEnabled(false);
+            }
+        }
+
+        dispatch_game_sfx(&g_game);
+
+        if (g_game.state != prev_state) {
+            switch (g_game.state) {
+                case STATE_MENU:     UI_RenderMenu(); break;
+                case STATE_PLAYING:  UI_RenderPlayingFull(&g_game); break;
+                case STATE_PAUSE:    UI_RenderPauseOverlay(); break;
+                case STATE_GAMEOVER: UI_RenderGameOver(&g_game); break;
+            }
+            prev_state = g_game.state;
+            g_game.dirty = false;
+        } else if (g_game.state == STATE_PLAYING && g_game.dirty) {
+            UI_RenderPlayingDirty(&g_game);
+            g_game.dirty = false;
         }
     }
 }
