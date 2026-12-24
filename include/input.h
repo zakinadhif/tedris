@@ -17,17 +17,19 @@ typedef enum {
     INPUT_RIGHT,    /* Move Right */
     INPUT_A,        /* Rotate CW */
     INPUT_B,        /* Hold Piece */
-    INPUT_SELECT    /* On-board KEY: Start / Reset */
+    INPUT_START,    /* Start / Pause */
+    INPUT_SELECT    /* Reset */
 } GameInput_t;
 
 typedef enum {
-    BTN_IDX_SELECT = 0, /* PA0 - EXTI0 (on-board KEY) */
-    BTN_IDX_A,          /* PA2 - EXTI2 */
-    BTN_IDX_B,          /* PA4 - EXTI4 */
-    BTN_IDX_LEFT,       /* PB5 - EXTI5 */
-    BTN_IDX_DOWN,       /* PB6 - EXTI6 */
-    BTN_IDX_UP,         /* PB7 - EXTI7 */
-    BTN_IDX_RIGHT,      /* PB8 - EXTI8 */
+    BTN_IDX_UP = 0,     /* PB0 - EXTI0 */
+    BTN_IDX_LEFT,       /* PB1 - EXTI1 */
+    BTN_IDX_START,      /* PB2 - EXTI2 */
+    BTN_IDX_RIGHT,      /* PA4 - EXTI4 */
+    BTN_IDX_B,          /* PB5 - EXTI5 */
+    BTN_IDX_DOWN,       /* PA6 - EXTI6 */
+    BTN_IDX_SELECT,     /* PB7 - EXTI7 */
+    BTN_IDX_A,          /* PB9 - EXTI9 */
     BTN_COUNT
 } ButtonIndex_t;
 

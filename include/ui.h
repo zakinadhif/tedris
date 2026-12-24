@@ -15,6 +15,7 @@
 void UI_RenderMenu(void);
 void UI_RenderPlayingFull(const TetrisGame_t *game);
 void UI_RenderPlayingDirty(const TetrisGame_t *game);
+void UI_RenderPauseOverlay(void);
 void UI_RenderGameOver(const TetrisGame_t *game);
 
 #endif /* UI_H */

@@ -113,20 +113,20 @@ void UI_RenderMenu(void) {
     ST7735_FillScreen(COLOR_BG);
     ST7735_DrawRect(4U, 4U, TFT_WIDTH - 8U, TFT_HEIGHT - 8U, COLOR_CYAN);
 
-    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 16U, "TETRIS HANDHELD", COLOR_CYAN, COLOR_BG);
-    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 28U, "STM32F411", COLOR_MUTED, COLOR_BG);
-    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 38U, "BLACKPILL", COLOR_MUTED, COLOR_BG);
-    ST7735_FillRect(14U, 52U, 100U, 1U, COLOR_BORDER);
+    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 14U, "TETRIS HANDHELD", COLOR_CYAN, COLOR_BG);
+    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 26U, "STM32F411 PCB", COLOR_MUTED, COLOR_BG);
+    ST7735_FillRect(14U, 38U, 100U, 1U, COLOR_BORDER);
 
-    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 60U, "CONTROLS", COLOR_YELLOW, COLOR_BG);
-    ST7735_DrawString(14U, 74U,  "L/R : MOVE", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(14U, 85U,  "DN  : SOFT DROP", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(14U, 96U,  "UP  : HARD DROP", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(14U, 107U, "A   : ROTATE", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(14U, 118U, "B   : HOLD", COLOR_TEXT, COLOR_BG);
-    ST7735_DrawString(14U, 129U, "KEY : START/RST", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 46U, "CONTROLS", COLOR_YELLOW, COLOR_BG);
+    ST7735_DrawString(14U, 58U,  "L/R : MOVE", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(14U, 69U,  "DN  : SOFT DROP", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(14U, 80U,  "UP  : HARD DROP", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(14U, 91U,  "A   : ROTATE", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(14U, 102U, "B   : HOLD", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(14U, 113U, "STA : START/PAU", COLOR_TEXT, COLOR_BG);
+    ST7735_DrawString(14U, 124U, "SEL : RESET", COLOR_TEXT, COLOR_BG);
 
-    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 143U, "PRESS KEY", COLOR_GREEN, COLOR_BG);
+    ST7735_DrawStringCentered(TFT_WIDTH / 2U, 142U, "PRESS START", COLOR_GREEN, COLOR_BG);
 }
 
 void UI_RenderPlayingFull(const TetrisGame_t *game) {
@@ -221,6 +221,22 @@ void UI_RenderPlayingDirty(const TetrisGame_t *game) {
     }
 }
 
+void UI_RenderPauseOverlay(void) {
+    uint16_t bx = (uint16_t)(PF_X + 3U);
+    uint16_t by = 54U;
+    uint16_t bw = (uint16_t)(PF_W - 6U);
+    uint16_t bh = 46U;
+
+    ST7735_FillRect(bx, by, bw, bh, COLOR_PANEL);
+    ST7735_DrawRect(bx, by, bw, bh, COLOR_YELLOW);
+    ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 6U),
+                              "PAUSE", COLOR_YELLOW, COLOR_PANEL);
+    ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 20U),
+                              "STA:RUN", COLOR_TEXT, COLOR_PANEL);
+    ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 33U),
+                              "SEL:RST", COLOR_TEXT, COLOR_PANEL);
+}
+
 void UI_RenderGameOver(const TetrisGame_t *game) {
     uint16_t bx = (uint16_t)(PF_X + 3U);
     uint16_t by = 48U;
@@ -237,7 +253,7 @@ void UI_RenderGameOver(const TetrisGame_t *game) {
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 20U),
                               buf, COLOR_GREEN, COLOR_RED_BG);
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 35U),
-                              "KEY:RST", COLOR_TEXT, COLOR_RED_BG);
+                              "SEL:RST", COLOR_TEXT, COLOR_RED_BG);
     ST7735_DrawStringCentered((uint16_t)(PF_X + PF_W / 2U), (uint16_t)(by + 48U),
-                              "B  :MENU", COLOR_TEXT, COLOR_RED_BG);
+                              "STA:MENU", COLOR_TEXT, COLOR_RED_BG);
 }

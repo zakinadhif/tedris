@@ -4,12 +4,13 @@
  *
  * Integrates:
  *   - 100 MHz PLL clock (25 MHz HSE -> PLLM=25, PLLN=200, PLLP=2)
- *   - GPIOA/GPIOB configuration (SPI1 + TFT control + 7 active-low buttons)
+ *   - GPIOA/GPIOB configuration (Printed PCB: SPI1 + TFT PA1-PA3 + 8 buttons + PA8 buzzer)
  *   - SPI1 @ 12.5 MHz for ST7735 128x160 TFT with dirty-cell rendering
  *   - TIM4 1 ms tick & 20 ms button debouncing
  *   - TIM3 level-dependent gravity timer
- *   - EXTI0, EXTI2, EXTI4..EXTI8 falling-edge button interrupts (PA0 = on-board KEY)
- *   - Main state machine: MENU -> PLAYING -> GAMEOVER
+ *   - TIM1_CH1 PWM buzzer SFX on PA8 (flying wire)
+ *   - EXTI0, EXTI1, EXTI2, EXTI4, EXTI5..7, EXTI9 falling-edge button interrupts
+ *   - Main state machine: MENU -> PLAYING <-> PAUSE -> GAMEOVER
  */
 
 #include "stm32f4xx.h"
@@ -81,7 +82,7 @@ int main(void) {
             GameState_t state_before = g_game.state;
 
             /* Reseed 7-bag PRNG using free-running timer entropy when starting a game */
-            if (state_before == STATE_MENU && in == INPUT_SELECT) {
+            if (state_before == STATE_MENU && (in == INPUT_START || in == INPUT_SELECT)) {
                 Tetris_Reseed(&g_game, TIM4_GetTicks() ^ (TIM3->CNT << 10U) ^ 0xA5A5A5A5UL);
             }
 
@@ -120,6 +121,9 @@ int main(void) {
                     break;
                 case STATE_PLAYING:
                     UI_RenderPlayingFull(&g_game);
+                    break;
+                case STATE_PAUSE:
+                    UI_RenderPauseOverlay();
                     break;
                 case STATE_GAMEOVER:
                     UI_RenderGameOver(&g_game);

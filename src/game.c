@@ -195,7 +195,8 @@ void Tetris_HandleInput(TetrisGame_t *game, GameInput_t input) {
 
     switch (game->state) {
         case STATE_MENU:
-            if (input == INPUT_SELECT) {
+            /* Accept either START (PB2) or SELECT (PB7) to enter game */
+            if (input == INPUT_START || input == INPUT_SELECT) {
                 Tetris_Reset(game);
             }
             break;
@@ -216,6 +217,11 @@ void Tetris_HandleInput(TetrisGame_t *game, GameInput_t input) {
                 case INPUT_UP:     hard_drop(game);            break;
                 case INPUT_A:      rotate_piece_cw(game);      break;
                 case INPUT_B:      hold_current_piece(game);   break;
+                case INPUT_START:
+                    game->state = STATE_PAUSE;
+                    game->dirty = true;
+                    game->events |= GAME_EVT_LOCK;
+                    break;
                 case INPUT_SELECT:
                     Tetris_Reset(game);
                     break;
@@ -224,10 +230,20 @@ void Tetris_HandleInput(TetrisGame_t *game, GameInput_t input) {
             }
             break;
 
+        case STATE_PAUSE:
+            if (input == INPUT_START) {
+                game->state = STATE_PLAYING;
+                game->dirty = true;
+                game->events |= GAME_EVT_ROTATE;
+            } else if (input == INPUT_SELECT) {
+                Tetris_Reset(game);
+            }
+            break;
+
         case STATE_GAMEOVER:
             if (input == INPUT_SELECT) {
                 Tetris_Reset(game);
-            } else if (input == INPUT_B) {
+            } else if (input == INPUT_START || input == INPUT_B) {
                 game->state = STATE_MENU;
                 game->dirty = true;
             }

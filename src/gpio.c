@@ -53,10 +53,10 @@ void GPIO_Config(void) {
     gpio_set_af(GPIOA, 5U, 5U);
     gpio_set_af(GPIOA, 7U, 5U);
 
-    /* Buzzer PWM output: PA8 (TIM1_CH1) -> AF1 */
+    /* Buzzer PWM output: PA8 (TIM1_CH1) -> AF1 (flying wire) */
     gpio_set_af(BUZZER_PORT, BUZZER_PIN, 1U);
 
-    /* TFT control outputs: PB0 (DC), PB1 (RESET), PB10 (CS) */
+    /* TFT control outputs on Printed PCB: PA1 (A0/DC), PA2 (RESET), PA3 (CS) */
     gpio_set_output(TFT_DC_PORT, TFT_DC_PIN);
     gpio_set_output(TFT_RST_PORT, TFT_RST_PIN);
     gpio_set_output(TFT_CS_PORT, TFT_CS_PIN);
@@ -66,13 +66,15 @@ void GPIO_Config(void) {
     TFT_RST_HIGH();
     TFT_DC_HIGH();
 
-    /* Button inputs (active-low with internal pull-up) */
-    gpio_set_input_pullup(BTN_UP_PORT, BTN_UP_PIN);         /* PB7 - EXTI7 */
-    gpio_set_input_pullup(BTN_DOWN_PORT, BTN_DOWN_PIN);     /* PB6 - EXTI6 */
-    gpio_set_input_pullup(BTN_LEFT_PORT, BTN_LEFT_PIN);     /* PB5 - EXTI5 */
-    gpio_set_input_pullup(BTN_RIGHT_PORT, BTN_RIGHT_PIN);   /* PB8 - EXTI8 */
-    gpio_set_input_pullup(BTN_A_PORT, BTN_A_PIN);           /* PA2 - EXTI2 */
-    /* Note: PA4 is SPI1_NSS in hardware, safe here because SPI1 uses SSM=1, SSI=1. */
-    gpio_set_input_pullup(BTN_B_PORT, BTN_B_PIN);           /* PA4 - EXTI4 */
-    gpio_set_input_pullup(BTN_SELECT_PORT, BTN_SELECT_PIN); /* PA0 - EXTI0 (BlackPill on-board KEY button, active-low) */
+    /* 8 Button inputs on Printed PCB (active-low with internal pull-up) */
+    gpio_set_input_pullup(BTN_UP_PORT, BTN_UP_PIN);         /* PB0 - EXTI0 */
+    gpio_set_input_pullup(BTN_LEFT_PORT, BTN_LEFT_PIN);     /* PB1 - EXTI1 */
+    gpio_set_input_pullup(BTN_START_PORT, BTN_START_PIN);   /* PB2 - EXTI2 (BOOT1, testing on PCB) */
+    /* PA4 is SPI1_NSS in hardware, safe here because SPI1 uses SSM=1, SSI=1. */
+    gpio_set_input_pullup(BTN_RIGHT_PORT, BTN_RIGHT_PIN);   /* PA4 - EXTI4 */
+    gpio_set_input_pullup(BTN_B_PORT, BTN_B_PIN);           /* PB5 - EXTI5 */
+    /* PA6 is SPI1_MISO in hardware, safe here because ST7735 is write-only (MODER=00). */
+    gpio_set_input_pullup(BTN_DOWN_PORT, BTN_DOWN_PIN);     /* PA6 - EXTI6 */
+    gpio_set_input_pullup(BTN_SELECT_PORT, BTN_SELECT_PIN); /* PB7 - EXTI7 */
+    gpio_set_input_pullup(BTN_A_PORT, BTN_A_PIN);           /* PB9 - EXTI9 */
 }

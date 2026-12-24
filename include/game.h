@@ -14,6 +14,7 @@
 typedef enum {
     STATE_MENU = 0,
     STATE_PLAYING,
+    STATE_PAUSE,
     STATE_GAMEOVER
 } GameState_t;
 

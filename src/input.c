@@ -32,13 +32,14 @@ typedef struct {
 } ButtonRuntime_t;
 
 static const ButtonConfig_t s_btn_cfg[BTN_COUNT] = {
-    [BTN_IDX_SELECT] = { BTN_SELECT_PORT, (uint16_t)(1U << BTN_SELECT_PIN), 0U, INPUT_SELECT },
-    [BTN_IDX_A]      = { BTN_A_PORT,      (uint16_t)(1U << BTN_A_PIN),      2U, INPUT_A      },
-    [BTN_IDX_B]      = { BTN_B_PORT,      (uint16_t)(1U << BTN_B_PIN),      4U, INPUT_B      },
-    [BTN_IDX_LEFT]   = { BTN_LEFT_PORT,   (uint16_t)(1U << BTN_LEFT_PIN),   5U, INPUT_LEFT   },
+    [BTN_IDX_UP]     = { BTN_UP_PORT,     (uint16_t)(1U << BTN_UP_PIN),     0U, INPUT_UP     },
+    [BTN_IDX_LEFT]   = { BTN_LEFT_PORT,   (uint16_t)(1U << BTN_LEFT_PIN),   1U, INPUT_LEFT   },
+    [BTN_IDX_START]  = { BTN_START_PORT,  (uint16_t)(1U << BTN_START_PIN),  2U, INPUT_START  },
+    [BTN_IDX_RIGHT]  = { BTN_RIGHT_PORT,  (uint16_t)(1U << BTN_RIGHT_PIN),  4U, INPUT_RIGHT  },
+    [BTN_IDX_B]      = { BTN_B_PORT,      (uint16_t)(1U << BTN_B_PIN),      5U, INPUT_B      },
     [BTN_IDX_DOWN]   = { BTN_DOWN_PORT,   (uint16_t)(1U << BTN_DOWN_PIN),   6U, INPUT_DOWN   },
-    [BTN_IDX_UP]     = { BTN_UP_PORT,     (uint16_t)(1U << BTN_UP_PIN),     7U, INPUT_UP     },
-    [BTN_IDX_RIGHT]  = { BTN_RIGHT_PORT,  (uint16_t)(1U << BTN_RIGHT_PIN),  8U, INPUT_RIGHT  },
+    [BTN_IDX_SELECT] = { BTN_SELECT_PORT, (uint16_t)(1U << BTN_SELECT_PIN), 7U, INPUT_SELECT },
+    [BTN_IDX_A]      = { BTN_A_PORT,      (uint16_t)(1U << BTN_A_PIN),      9U, INPUT_A      },
 };
 
 static volatile ButtonRuntime_t s_btn_rt[BTN_COUNT];
