@@ -34,6 +34,8 @@ typedef enum {
 } ButtonIndex_t;
 
 #define DEBOUNCE_STABLE_MS  20U
+#define BTN_REPEAT_DELAY_MS 150U /* Initial hold delay before auto-repeat */
+#define BTN_REPEAT_RATE_MS  60U  /* Repeat interval while held (~16.7 Hz) */
 #define INPUT_QUEUE_SIZE    16U
 
 void Input_Init(void);

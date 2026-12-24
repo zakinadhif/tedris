@@ -23,25 +23,28 @@ typedef struct {
     uint16_t      pin_mask;
     uint8_t       exti_line;
     GameInput_t   input;
+    bool          repeatable;
 } ButtonConfig_t;
 
 typedef struct {
     DebounceState_t state;
     uint8_t         low_ms;
     uint8_t         high_ms;
+    uint16_t        hold_ms;
+    bool            repeating;
 } ButtonRuntime_t;
 
 #define BTN_NO_EXTI 0xFFU
 
 static const ButtonConfig_t s_btn_cfg[BTN_COUNT] = {
-    [BTN_IDX_UP]     = { BTN_UP_PORT,     (uint16_t)(1U << BTN_UP_PIN),     0U,          INPUT_UP     },
-    [BTN_IDX_LEFT]   = { BTN_LEFT_PORT,   (uint16_t)(1U << BTN_LEFT_PIN),   1U,          INPUT_LEFT   },
-    [BTN_IDX_START]  = { BTN_START_PORT,  (uint16_t)(1U << BTN_START_PIN),  BTN_NO_EXTI, INPUT_START  },
-    [BTN_IDX_RIGHT]  = { BTN_RIGHT_PORT,  (uint16_t)(1U << BTN_RIGHT_PIN),  4U,          INPUT_RIGHT  },
-    [BTN_IDX_B]      = { BTN_B_PORT,      (uint16_t)(1U << BTN_B_PIN),      5U,          INPUT_B      },
-    [BTN_IDX_DOWN]   = { BTN_DOWN_PORT,   (uint16_t)(1U << BTN_DOWN_PIN),   6U,          INPUT_DOWN   },
-    [BTN_IDX_SELECT] = { BTN_SELECT_PORT, (uint16_t)(1U << BTN_SELECT_PIN), 7U,          INPUT_SELECT },
-    [BTN_IDX_A]      = { BTN_A_PORT,      (uint16_t)(1U << BTN_A_PIN),      9U,          INPUT_A      },
+    [BTN_IDX_UP]     = { BTN_UP_PORT,     (uint16_t)(1U << BTN_UP_PIN),     0U,          INPUT_UP,     false },
+    [BTN_IDX_LEFT]   = { BTN_LEFT_PORT,   (uint16_t)(1U << BTN_LEFT_PIN),   1U,          INPUT_LEFT,   false },
+    [BTN_IDX_START]  = { BTN_START_PORT,  (uint16_t)(1U << BTN_START_PIN),  BTN_NO_EXTI, INPUT_START,  false },
+    [BTN_IDX_RIGHT]  = { BTN_RIGHT_PORT,  (uint16_t)(1U << BTN_RIGHT_PIN),  4U,          INPUT_RIGHT,  false },
+    [BTN_IDX_B]      = { BTN_B_PORT,      (uint16_t)(1U << BTN_B_PIN),      5U,          INPUT_B,      false },
+    [BTN_IDX_DOWN]   = { BTN_DOWN_PORT,   (uint16_t)(1U << BTN_DOWN_PIN),   6U,          INPUT_DOWN,   true  },
+    [BTN_IDX_SELECT] = { BTN_SELECT_PORT, (uint16_t)(1U << BTN_SELECT_PIN), 7U,          INPUT_SELECT, false },
+    [BTN_IDX_A]      = { BTN_A_PORT,      (uint16_t)(1U << BTN_A_PIN),      9U,          INPUT_A,      false },
 };
 
 static volatile ButtonRuntime_t s_btn_rt[BTN_COUNT];
@@ -70,6 +73,8 @@ void Input_Init(void) {
         s_btn_rt[i].state = BTN_RELEASED;
         s_btn_rt[i].low_ms = 0U;
         s_btn_rt[i].high_ms = 0U;
+        s_btn_rt[i].hold_ms = 0U;
+        s_btn_rt[i].repeating = false;
     }
     exit_critical(key);
 }
@@ -147,6 +152,8 @@ void Input_DebounceTick1ms(void) {
                 if (s_btn_rt[i].low_ms >= DEBOUNCE_STABLE_MS) {
                     s_btn_rt[i].state = BTN_PRESSED;
                     s_btn_rt[i].high_ms = 0U;
+                    s_btn_rt[i].hold_ms = 0U;
+                    s_btn_rt[i].repeating = false;
                     (void)Input_Push(cfg->input);
                 }
             } else {
@@ -169,6 +176,8 @@ void Input_DebounceTick1ms(void) {
                     s_btn_rt[i].state = BTN_RELEASED;
                     s_btn_rt[i].low_ms = 0U;
                     s_btn_rt[i].high_ms = 0U;
+                    s_btn_rt[i].hold_ms = 0U;
+                    s_btn_rt[i].repeating = false;
                     if (cfg->exti_line != BTN_NO_EXTI) {
                         uint32_t bit = (1UL << cfg->exti_line);
                         EXTI->PR = bit;
@@ -177,6 +186,17 @@ void Input_DebounceTick1ms(void) {
                 }
             } else {
                 s_btn_rt[i].high_ms = 0U;
+                if (cfg->repeatable) {
+                    s_btn_rt[i].hold_ms++;
+                    uint16_t threshold = s_btn_rt[i].repeating
+                                       ? BTN_REPEAT_RATE_MS
+                                       : BTN_REPEAT_DELAY_MS;
+                    if (s_btn_rt[i].hold_ms >= threshold) {
+                        s_btn_rt[i].hold_ms = 0U;
+                        s_btn_rt[i].repeating = true;
+                        (void)Input_Push(cfg->input);
+                    }
+                }
             }
         }
     }
